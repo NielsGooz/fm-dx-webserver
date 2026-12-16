@@ -1,0 +1,7 @@
+{
+  "webserver": { "webserverIp": "0.0.0.0", "webserverPort": 8080 },
+  "xdrd": { "wirelessConnection": true, "xdrdIp": "127.0.0.1", "xdrdPort": 7373, "xdrdPassword": "bench" },
+  "audio": { "audioDevice": "fake", "ffmpeg": false },
+  "identification": { "tunerName": "Bench", "tunerDesc": "A tuner that does not exist" },
+  "password": { "tunePass": "tune-bench", "adminPass": "admin-bench" }
+}

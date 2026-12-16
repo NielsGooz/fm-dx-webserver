@@ -1,0 +1,22 @@
+name: fmdx-bench
+
+services:
+  bench:
+    build: { context: ../.., dockerfile: deck/bench/Dockerfile }
+    init: true
+    ports:
+      - "127.0.0.1:18080:8080"
+      - "127.0.0.1:19000:9000"
+    # A test must not send anything to the services of the FM-DX community.
+    extra_hosts:
+      - "ip-api.com:127.0.0.1"
+      - "fmdx.org:127.0.0.1"
+      - "servers.fmdx.org:127.0.0.1"
+      - "maps.fmdx.org:127.0.0.1"
+      - "api.fmlist.org:127.0.0.1"
+      - "raw.githubusercontent.com:127.0.0.1"
+    healthcheck: { test: ["CMD", "node", "-e", "fetch('http://localhost:9000').then(r=>r.json()).then(s=>process.exit(s.connected&&s.listeners?0:1),()=>process.exit(1))"], interval: 5s, start_period: 30s, start_interval: 1s }
+
+networks:
+  default:
+    ipam: { config: [{ subnet: 10.213.77.0/24 }] }

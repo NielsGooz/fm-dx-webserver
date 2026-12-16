@@ -1,3 +1,6 @@
+> **This is a fork.** The original is [NoobishSVK/fm-dx-webserver](https://github.com/NoobishSVK/fm-dx-webserver). For support with the original, go there.
+> This fork adds a new page in the folder [`deck`](deck/README.md). See that file for what was changed. The licence is GPL-3.0, the same as the original.
+
 # FM-DX Webserver
 
 FM-DX Webserver is a cross-platform web server designed for FM DXers who want to control their radio receiver through a web interface.
