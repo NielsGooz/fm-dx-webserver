@@ -8,6 +8,8 @@ COPY index.js ./
 COPY server server
 COPY web web
 COPY plugins plugins
+COPY deck/server.js deck/server.js
+COPY deck/web deck/web
 COPY deck/bench/config.json ./config.json
 COPY deck/bench/fake.mjs /bench/fake.mjs
 COPY deck/bench/arecord /usr/local/bin/arecord

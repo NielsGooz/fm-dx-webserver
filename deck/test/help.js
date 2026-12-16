@@ -2,7 +2,7 @@
 const BENCH = "http://127.0.0.1:19000";
 export const tuner = async (change) => (await fetch(BENCH, change && { method: "PUT", body: JSON.stringify(change) })).json();
 export const forget = () => fetch(BENCH, { method: "DELETE" });
-export const START = { khz: 98500, signal: 45, stereo: true, pi: "8201", ps: "BENCH FM", text: "Nothing here is real", hz: 440, level: 0.25 };
+export const START = { khz: 98500, signal: 45, stereo: true, mono: false, pi: "8201", ps: "BENCH FM", tp: true, text: "Nothing here is real", hz: 440, level: 0.25 };
 
 /** Puts an ear of our own on whatever the page sends to the loudspeaker. Call it before the page opens. */
 export const listen = (page) =>
@@ -18,7 +18,7 @@ export const listen = (page) =>
     };
     const data = new Float32Array(256);
     window.level = () => {
-      if (!window.ear) return 0;
+      if (window.ear?.context.state !== "running") return 0; // A paused ear keeps its last samples.
       window.ear.getFloatTimeDomainData(data);
       return Math.sqrt(data.reduce((s, x) => s + x * x, 0) / data.length);
     };

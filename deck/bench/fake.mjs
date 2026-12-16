@@ -5,7 +5,7 @@ import net from "node:net";
 
 const PASSWORD = "bench";
 const RATE = 48000;
-const state = { khz: 87500, signal: 45, stereo: true, pi: "8201", ps: "BENCH FM", text: "Nothing here is real", hz: 440, level: 0.25 };
+const state = { khz: 87500, signal: 45, stereo: true, mono: false, pi: "8201", ps: "BENCH FM", af: [98500, 101200, 104600], tp: true, text: "Nothing here is real", hz: 440, level: 0.25 };
 const commands = [];
 let client = null;
 const say = (line) => client?.write(`${line}\n`);
@@ -40,11 +40,16 @@ function obey(line) {
   if (line[0] === "T" && Number(value) > 0) {
     state.khz = Number(value);
     say(`T${state.khz}`);
-  } else if (line[0] === "B") state.stereo = value !== "1";
+  } else if (line[0] === "B") state.mono = value === "1";
   else if ("ZAGW".includes(line[0])) say(line);
 }
 
-setInterval(() => say(`S${state.stereo ? "s" : "m"}${state.signal.toFixed(2)}`), 66);
+// A capital letter means: forced to mono.
+const level = () => {
+  const kind = state.stereo ? "s" : "m";
+  say(`S${state.mono ? kind.toUpperCase() : kind}${state.signal.toFixed(2)}`);
+};
+setInterval(level, 66);
 
 // ---------------------------------------------------------------- RDS, in the order and at the speed of a real station
 
@@ -58,11 +63,15 @@ setInterval(() => {
   const n = turn++;
   if (n % 2 === 0) {
     const part = (n / 2) % 4;
-    group(`${hex((10 << 5) | 8 | part)}E0CD${pair(state.ps.padEnd(8), part * 2)}`);
+    // The list of other frequencies goes out in pairs, and starts with how many there are.
+    const codes = [224 + state.af.length, ...state.af.map((f) => (f - 87500) / 100)];
+    if (codes.length % 2) codes.push(205);
+    const i = ((n / 2) % (codes.length / 2)) * 2;
+    group(`${hex((state.tp ? 1024 : 0) | (10 << 5) | 8 | part)}${hex((codes[i] << 8) | codes[i + 1])}${pair(state.ps.padEnd(8), part * 2)}`);
   } else {
     const text = `${state.text}\r`.padEnd(Math.ceil((state.text.length + 1) / 4) * 4);
     const part = ((n - 1) / 2) % (text.length / 4);
-    group(`${hex(0x2000 | (10 << 5) | (flag << 4) | part)}${pair(text, part * 4)}${pair(text, part * 4 + 2)}`);
+    group(`${hex(0x2000 | (state.tp ? 1024 : 0) | (10 << 5) | (flag << 4) | part)}${pair(text, part * 4)}${pair(text, part * 4 + 2)}`);
   }
 }, 1000 / 11.4);
 
@@ -105,7 +114,7 @@ http.createServer((request, response) => {
       if (rest.text !== undefined && rest.text !== state.text) flag ^= 1; // Tells receivers that this is a new text.
       Object.assign(state, rest);
       if (khz) obey(`T${khz}`);
-      if (rest.signal !== undefined) say(`S${state.stereo ? "s" : "m"}${state.signal.toFixed(2)}`);
+      if (rest.signal !== undefined) level();
     }
     if (request.method === "DELETE") commands.length = 0;
     response.setHeader("Content-Type", "application/json");

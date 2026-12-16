@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>FM-DX Webserver</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#15171b" />
+    <link rel="icon" href="deck/icon.svg" />
+    <link rel="preload" href="deck/font/archivo-latin-wdth-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="deck/style.css" />
+    <script type="module" src="deck/main.js"></script>
+  </head>
+  <body>
+    <main class="rack">
+      <header class="top">
+        <button class="badge" id="about-open" aria-haspopup="dialog">&nbsp;</button>
+        <span class="zone" id="users"></span>
+        <button class="power" id="listen" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14v-2a8 8 0 0 1 16 0v2M4 14h3v6H6a2 2 0 0 1-2-2zM20 14h-3v6h1a2 2 0 0 0 2-2z" /></svg>
+          <span>Listen</span>
+        </button>
+        <button class="key icon" id="chat-open" aria-haspopup="dialog" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H10l-5 4v-4H4z" /></svg>
+          <span>Chat</span><i id="unread" hidden></i>
+        </button>
+        <button class="key icon" id="settings-open" aria-haspopup="dialog">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5" /></svg>
+          <span>Settings</span>
+        </button>
+      </header>
+
+      <section class="tuner" aria-label="Tuner">
+        <div class="glass" id="glass">
+          <canvas aria-hidden="true"></canvas>
+          <div class="readout">
+            <p class="station"><img id="flag" alt="" hidden /><span id="country"></span><a id="pi" target="_blank" rel="noopener"></a><span id="pty"></span></p>
+            <h1><button id="ps" title="Copy station and frequency"></button></h1>
+            <button id="rt" title="Copy radio text"><span id="rt0"></span><span id="rt1"></span></button>
+          </div>
+          <div class="side">
+            <output id="freq" aria-label="Frequency in megahertz"></output>
+            <div class="lamps" role="group" aria-label="Signs from the station">
+              <span id="stereo">Stereo</span><span id="rds">RDS</span><span id="tp" title="Station has traffic news">TP</span><span id="ta" title="Traffic news now">TA</span><span id="ms"></span>
+            </div>
+          </div>
+          <div class="dial" id="dial"><div id="marks"></div></div>
+          <div class="needle" id="needle" aria-hidden="true"></div>
+        </div>
+      </section>
+
+      <section class="levels" aria-label="Signal and reception">
+        <svg class="vu" id="meter" viewBox="0 0 300 176" role="img" aria-label="Signal meter"></svg>
+        <div class="reception">
+          <div class="scope"><canvas id="history" role="img" aria-label="Signal of the last minute"></canvas></div>
+          <p class="figures"><b id="signal"></b> <span id="unit"></span><span>Highest <b id="top"></b></span></p>
+          <div class="keys" id="switches"></div>
+        </div>
+      </section>
+
+      <section class="tune" aria-label="Tuning">
+        <div class="knob big" id="wheel" role="slider" tabindex="0" aria-label="Tuning knob"><i class="cap"></i></div>
+        <form id="entry" class="entry">
+          <button type="button" class="key" id="down" aria-label="One step down">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6" /></svg>
+          </button>
+          <input id="want" inputmode="decimal" autocomplete="off" aria-label="Frequency to tune to, in megahertz" placeholder="MHz" />
+          <button type="button" class="key" id="up" aria-label="One step up">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 6 6 6-6 6" /></svg>
+          </button>
+        </form>
+        <div class="keys" id="presets" role="group" aria-label="Presets"></div>
+      </section>
+
+      <section class="out" aria-label="Volume">
+        <div class="knob" id="volume" role="slider" tabindex="0" aria-label="Volume" aria-valuemin="0" aria-valuemax="100"><i class="ring"></i><i class="cap"></i></div>
+        <div><h2>Volume</h2><output id="volume-text"></output></div>
+      </section>
+
+      <section class="place" aria-label="Transmitter">
+        <header><h2>Transmitter</h2><button class="link" id="tx-copy" hidden>Copy</button><button class="link" id="tx-log" hidden>Log to FMLIST</button></header>
+        <div id="tx"></div>
+      </section>
+
+      <section class="others" aria-label="Other frequencies of this station">
+        <header><h2>Also on</h2></header>
+        <div class="keys" id="af"></div>
+      </section>
+    </main>
+
+    <dialog class="sheet" id="about" aria-labelledby="about-title">
+      <form method="dialog"><h2 id="about-title"></h2><button class="close" aria-label="Close">×</button></form>
+      <div id="about-text"></div>
+      <dl id="about-facts"></dl>
+    </dialog>
+
+    <dialog class="sheet" id="settings" aria-labelledby="settings-title">
+      <form method="dialog"><h2 id="settings-title">Settings</h2><button class="close" aria-label="Close">×</button></form>
+      <label class="field">Lamp colour<select id="theme"></select></label>
+      <label class="field" id="units-field">Signal in<select id="units"><option value="dbf">dBf</option><option value="dbuv">dBµV</option><option value="dbm">dBm</option></select></label>
+      <label class="toggle"><input type="checkbox" id="manual" /><span>I type the decimal point myself</span></label>
+      <label class="toggle"><input type="checkbox" id="underscores" /><span>Show spaces in station names as _</span></label>
+      <label class="toggle"><input type="checkbox" id="miles" /><span>Distances in miles</span></label>
+      <div id="account"></div>
+      <details class="shortcuts">
+        <summary>Keyboard</summary>
+        <dl>
+          <dt>← →</dt><dd>One step</dd>
+          <dt>↑ ↓</dt><dd>Fine step</dd>
+          <dt>0 to 9</dt><dd>Type a frequency, then Enter</dd>
+          <dt>B</dt><dd>Back to the frequency before</dd>
+          <dt>R</dt><dd>Read the station data again</dd>
+          <dt>F1 to F4</dt><dd>Presets</dd>
+          <dt>Delete</dt><dd>Next antenna</dd>
+        </dl>
+      </details>
+      <p class="small"><span id="version"></span> <a class="link" id="old" href="?old" hidden>Old page, with plugins</a></p>
+    </dialog>
+
+    <dialog class="sheet chat" id="chat" aria-labelledby="chat-title">
+      <form method="dialog"><h2 id="chat-title">Chat</h2><button type="button" class="link" id="chat-clear" hidden>Clear for everyone</button><button class="close" aria-label="Close">×</button></form>
+      <ol id="messages" tabindex="0" aria-label="Messages" aria-live="polite"></ol>
+      <form id="chat-form">
+        <label class="field">Your name<input id="nick" maxlength="32" autocomplete="nickname" /></label>
+        <label class="field">Message<input id="message" maxlength="255" autocomplete="off" /></label>
+        <button class="key primary">Send</button>
+      </form>
+    </dialog>
+  </body>
+</html>

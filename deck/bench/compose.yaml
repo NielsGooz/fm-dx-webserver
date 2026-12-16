@@ -1,21 +1,33 @@
 name: fmdx-bench
 
+x-server: &server
+  build: { context: ../.., dockerfile: deck/bench/Dockerfile }
+  image: fmdx-bench
+  init: true
+  # A test must not send anything to the services of the FM-DX community.
+  extra_hosts:
+    - "ip-api.com:127.0.0.1"
+    - "fmdx.org:127.0.0.1"
+    - "servers.fmdx.org:127.0.0.1"
+    - "maps.fmdx.org:127.0.0.1"
+    - "api.fmlist.org:127.0.0.1"
+    - "raw.githubusercontent.com:127.0.0.1"
+    - "eu.fmtuner.org:127.0.0.1"
+    - "us.fmtuner.org:127.0.0.1"
+    - "sg.fmtuner.org:127.0.0.1"
+
 services:
   bench:
-    build: { context: ../.., dockerfile: deck/bench/Dockerfile }
-    init: true
-    ports:
-      - "127.0.0.1:18080:8080"
-      - "127.0.0.1:19000:9000"
-    # A test must not send anything to the services of the FM-DX community.
-    extra_hosts:
-      - "ip-api.com:127.0.0.1"
-      - "fmdx.org:127.0.0.1"
-      - "servers.fmdx.org:127.0.0.1"
-      - "maps.fmdx.org:127.0.0.1"
-      - "api.fmlist.org:127.0.0.1"
-      - "raw.githubusercontent.com:127.0.0.1"
+    <<: *server
+    ports: ["127.0.0.1:18080:8080", "127.0.0.1:19000:9000"]
     healthcheck: { test: ["CMD", "node", "-e", "fetch('http://localhost:9000').then(r=>r.json()).then(s=>process.exit(s.connected&&s.listeners?0:1),()=>process.exit(1))"], interval: 5s, start_period: 30s, start_interval: 1s }
+
+  # Without settings, as after a new install.
+  new:
+    <<: *server
+    command: ["sh", "-c", "rm -f config.json; node /bench/fake.mjs & exec node index.js"]
+    ports: ["127.0.0.1:18081:8080", "127.0.0.1:19001:9000"]
+    healthcheck: { test: ["CMD", "node", "-e", "fetch('http://localhost:8080/ping').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"], interval: 5s, start_period: 30s, start_interval: 1s }
 
 networks:
   default:

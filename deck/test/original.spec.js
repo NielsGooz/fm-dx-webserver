@@ -21,14 +21,14 @@ test("the server passes live data on, 13 times a second at most", async () => {
 });
 
 test("the page shows the station", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/?old");
   await expect(page.locator("#data-frequency")).toHaveText("98.500");
   await expect(page.locator("#data-ps")).toHaveText("BENCH FM");
   await expect(page.locator("#data-rt0, #data-rt1").filter({ hasText: "Nothing here is real" })).toHaveCount(1);
 });
 
 test("tuning on the page reaches the tuner, and the page follows", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/?old");
   await expect(page.locator("#data-frequency")).toHaveText("98.500");
   await forget();
   await page.locator("#commandinput").fill("101.2");
@@ -38,7 +38,7 @@ test("tuning on the page reaches the tuner, and the page follows", async ({ page
 });
 
 test("delay of live data", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/?old");
   await expect(page.locator("#data-frequency")).toHaveText("98.500");
   const times = [];
   for (let i = 0; i < 30; i++) {
@@ -51,7 +51,7 @@ test("delay of live data", async ({ page }) => {
 
 test("delay of the sound", async ({ page }) => {
   await listen(page);
-  await page.goto("/");
+  await page.goto("/?old");
   await page.locator(".playbutton").first().click();
   await expect.poll(() => page.evaluate(() => window.level()), { timeout: 20_000 }).toBeGreaterThan(0.05);
   await pause(5000);
