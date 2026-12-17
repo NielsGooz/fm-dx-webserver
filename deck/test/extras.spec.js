@@ -42,6 +42,20 @@ test("scans the band, shows the stations and goes to them", async ({ page }) => 
   await expect(page.locator("#freq")).toHaveText("89.1");
 });
 
+test("goes to the middle of a wide peak", async ({ page }) => {
+  const at = { 97650: 30, 97700: 44, 97750: 54.9, 97800: 54.1, 97850: 53.6, 97900: 41, 101050: 40, 101100: 50, 101150: 49, 101200: 39 };
+  const points = Array.from({ length: 411 }, (_, i) => 87500 + i * 50).map((f) => [f, at[f] ?? 9]);
+  await page.route("**/deck-scan", (r) => r.fulfill({ json: { at: Date.now(), points } }));
+  await page.route("**/deck-info", async (r) => r.fulfill({ json: { ...(await (await r.fetch()).json()), scanned: 1 } }));
+  await page.reload();
+  await expect(page.locator("#scan-when")).toContainText("2 stations");
+  await expect(page.locator("#freq")).toHaveText("98.5");
+  await page.getByRole("button", { name: "Next station" }).click();
+  await expect(page.locator("#freq")).toHaveText("101.1");
+  await page.getByRole("button", { name: "Next station" }).click();
+  await expect(page.locator("#freq")).toHaveText("97.8");
+});
+
 test("a scan asks for the same right as tuning, and for a possible band", async ({ page, browser }) => {
   await pause(3100);
   for (const bad of [{}, { ...BAND, from: 10 }, { ...BAND, step: 1 }, { ...BAND, to: 87500 }, { ...BAND, from: "87500\nX" }, { ...BAND, step: 0.5 }]) expect((await post(page, bad)).status(), JSON.stringify(bad)).toBe(400);

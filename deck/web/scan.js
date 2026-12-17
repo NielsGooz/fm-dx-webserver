@@ -17,11 +17,21 @@ export function createScan({ tune, may, view }) {
   function peaks(points) {
     const noise = points.map((p) => p[1]).sort((a, b) => a - b)[Math.floor(points.length / 5)];
     const reach = points[0][0] < 30000 ? 5 : 100;
-    return points.filter(([f, sig], i) => {
+    const highest = points.filter(([f, sig], i) => {
       if (sig < noise + 10) return false;
       for (let j = i - 1; j >= 0 && f - points[j][0] <= reach; j--) if (points[j][1] >= sig) return false;
       for (let j = i + 1; j < points.length && points[j][0] - f <= reach; j++) if (points[j][1] > sig) return false;
       return true;
+    });
+    // A strong station is as loud on the frequencies beside it, so take the middle of its top. Of two in the middle, the round one.
+    return highest.map((top) => {
+      const on = (j) => points[j] && points[j][1] >= top[1] - 3 && Math.abs(points[j][0] - top[0]) <= reach;
+      let a = points.indexOf(top);
+      let b = a;
+      while (on(a - 1)) a--;
+      while (on(b + 1)) b++;
+      const [low, high] = [points[Math.floor((a + b) / 2)], points[Math.ceil((a + b) / 2)]];
+      return low[0] % 100 ? high : low;
     });
   }
 
