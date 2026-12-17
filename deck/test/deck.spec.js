@@ -47,6 +47,14 @@ test("shows a known transmitter", async ({ page }) => {
   await page.locator("#tx-log").click();
   await expect(page.getByRole("button", { name: "Sporadic E" })).toBeVisible();
   await page.getByRole("button", { name: "Cancel" }).click();
+  // The way is asked once, and then kept for ten minutes, as in the original.
+  const logs = [];
+  await page.route("**/log_fmlist*", (r) => (logs.push(r.request().url().split("?")[1]), r.fulfill({ body: "Logged" })));
+  await page.locator("#tx-log").click();
+  await page.getByRole("button", { name: "Sporadic E" }).click();
+  await expect(page.locator("#notice")).toHaveText("Logged");
+  await page.locator("#tx-log").click();
+  await expect.poll(() => logs).toEqual(["type=sporadice", "type=sporadice"]);
 });
 
 test("tunes with the field, the keys, the knob, the dial and the lists", async ({ page }) => {
@@ -162,6 +170,40 @@ test("switches filters, bandwidth, antenna and mono", async ({ page }) => {
   await sent("W0");
 });
 
+test("a link in a chat program shows the name", async ({ page }) => {
+  const html = await (await page.request.get("/")).text();
+  expect(html).toContain('<meta property="og:title" content="FM-DX Webserver [Bench]" />');
+  expect(html).toContain('content="A tuner that does not exist"');
+  expect(html).not.toContain("<!--");
+});
+
+test("a link can choose the look", async ({ browser }) => {
+  const page = await (await browser.newContext()).newPage();
+  await page.goto("/?theme=theme2&signalUnits=dbm&psUnderscores=true");
+  await expect(page.locator("#unit")).toHaveText("dBm");
+  await expect(page.locator("#ps")).toHaveText("BENCH_FM");
+  await expect(page.locator("#theme")).toHaveValue("theme2");
+});
+
+test("typing works on a phone without an Enter key", async ({ browser }) => {
+  const page = await (await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 800 } })).newPage();
+  await page.goto("/");
+  await expect(page.locator("#freq")).toHaveText("98.5");
+  await page.locator("#want").fill("1012");
+  await page.locator("#want").blur();
+  await sent("T101200");
+  expect((await lines()).filter((l) => l === "T101200")).toHaveLength(1);
+});
+
+test("a connection that died in silence is made again", async ({ page }) => {
+  let opened = 0;
+  await page.routeWebSocket(/\/text$/, (ws) => void (++opened > 1 && ws.connectToServer()));
+  await page.reload();
+  await expect(page.locator("#notice")).toContainText("sends nothing", { timeout: 8000 });
+  await expect(page.locator("#freq")).toHaveText("98.5", { timeout: 25_000 });
+  await expect(page.locator("body")).not.toHaveAttribute("data-lost");
+});
+
 test("remembers what you choose", async ({ page }) => {
   await page.locator("#settings-open").click();
   await page.locator("#units").selectOption("dbuv");
@@ -192,6 +234,7 @@ test("locks work for visitors, and signing in opens them", async ({ page, browse
   try {
     await owner.getByLabel("Tuning needs the password").check();
     await expect(page.locator("body")).toHaveAttribute("data-may", "false", { timeout: 15_000 });
+    await expect(page.locator("#lock")).toHaveText("Tuning needs a password");
     await page.locator("#up").click();
     await expect(page.locator("#notice")).toContainText("password");
     expect(await lines()).not.toContain("T98600");

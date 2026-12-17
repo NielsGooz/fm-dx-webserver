@@ -363,6 +363,15 @@ function plugins() {
     }) : "There are no plugins in the folder plugins."));
 }
 
+/** Shows how far away each tunnel is. */
+async function tunnels() {
+  const list = await fetch("tunnelservers").then((r) => r.json(), () => []);
+  for (const { value, label } of list) {
+    const option = $(`[data-path="tunnel.region"] option[value="${value}"]`);
+    if (option) text(option, label);
+  }
+}
+
 // ---------------------------------------------------------------- pages
 
 function open() {
@@ -371,6 +380,7 @@ function open() {
   const name = PANELS[location.hash.slice(1)] ? location.hash.slice(1) : "overview";
   for (const a of document.querySelectorAll("nav a[href^='#']")) a.hash === `#${name}` ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current");
   $("#panel").replaceChildren(h("header", {}, h("h2", {}, PANELS[name][0])), ...PANELS[name][1]());
+  if (name === "extras") void tunnels();
 }
 
 async function load() {

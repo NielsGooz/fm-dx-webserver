@@ -92,6 +92,8 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round
 .top { grid-area: top; display: flex; align-items: center; gap: 14px; min-height: 64px; font-size: 14px; }
 .badge { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 23px; font-weight: 800; font-stretch: 125%; letter-spacing: -0.035em; }
 .zone { padding-left: 16px; border-left: 1px solid oklch(1 0 0 / 0.16); font-weight: 560; white-space: nowrap; &:empty { display: none; } }
+.lock { display: inline-flex; align-items: center; gap: 7px; color: var(--ink-2); white-space: nowrap; svg { flex: none; width: 17px; height: 17px; } }
+#freq { cursor: text; }
 .power, .key.icon { display: inline-flex; align-items: center; gap: 9px; min-height: 42px; border-radius: 8px; font-weight: 640; white-space: nowrap; svg { flex: none; width: 18px; height: 18px; } }
 .power {
   margin-left: auto;
@@ -391,7 +393,7 @@ dialog {
   .levels, .out, .place, .others { order: 1; }
   .top { gap: 8px; min-height: 58px; }
   .badge { font-size: 18px; }
-  .zone { display: none; }
+  .zone, .lock span { display: none; }
   .power { padding: 0 12px; }
   /* Icons only. The names stay for screen readers. */
   .key.icon { position: relative; padding: 0 12px; span { position: absolute; inset: 0; opacity: 0; } #unread { position: absolute; top: -7px; right: -5px; } }

@@ -7,6 +7,7 @@ const PTY_USA = ["", "News", "Information", "Sports", "Talk", "Rock", "Classic r
 const UNITS = { dbf: ["dBf", 0], dbuv: ["dBµV", -11.25], dbm: ["dBm", -120] };
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+const asked = new URLSearchParams(location.search); // Links can choose a look, as with the original.
 let info = { limit: null, presets: [], antennas: [], bandwidths: [] };
 let data = null; // The last message of the tuner.
 
@@ -92,7 +93,10 @@ let wait = 500;
 let quiet;
 function connect() {
   socket = new WebSocket(socketUrl("text"));
-  socket.onopen = () => (wait = 500);
+  socket.onopen = () => {
+    wait = 500;
+    quiet = setTimeout(lost, 5000);
+  };
   socket.onmessage = (e) => {
     if (e.data === "KICK") return void setTimeout(() => (location.href = "403"), 500);
     data = JSON.parse(e.data);
@@ -110,6 +114,8 @@ function connect() {
 }
 function lost() {
   clearTimeout(quiet);
+  // A connection can be dead without closing. After 20 seconds in total, start a new one.
+  quiet = setTimeout(() => socket.close(), 15000);
   if (!document.body.dataset.lost) say(socket.readyState === WebSocket.OPEN ? "The tuner sends nothing. Waiting for it." : "The connection is lost. Trying again.", true);
   document.body.dataset.lost = true;
 }
@@ -137,7 +143,7 @@ function build() {
   text($("#about-open"), info.name || "FM-DX");
   text($("#about-title"), info.name || "This receiver");
   $("#about-text").innerHTML = info.about; // Made by the server from the text of the owner, without their HTML.
-  const facts = [["Tuner", info.deviceName], ["Contact", info.contact], ["Tunes", info.limit && `${info.limit[0]} to ${info.limit[1]} MHz`], ["Clock there", h("span", { id: "clock" })]];
+  const facts = [["Tuner", info.deviceName], ["Contact", info.contact], ["Listening now", h("span", { id: "listeners" }, data?.users)], ["Tunes", info.limit && `${info.limit[0]} to ${info.limit[1]} MHz`], ["Clock there", h("span", { id: "clock" })]];
   $("#about-facts").replaceChildren(...facts.filter((f) => f[1]).flatMap(([k, v]) => [h("dt", {}, k), h("dd", {}, v)]));
 
   const xdr = info.device === "xdr";
@@ -159,8 +165,11 @@ function build() {
   $("#units-field").hidden = info.device === "sdr";
   text($("#version"), `FM-DX Webserver ${info.version} by FMDX.org, with the Deck pages.`);
   $("#old").hidden = !info.plugins;
+  $("#lock").hidden = !info.adminLock && !info.passwordLock;
+  text($("#lock span"), info.adminLock ? "Only administrators can tune" : "Tuning needs a password");
+  $("#lock").title = $("#lock span").textContent;
   document.body.dataset.may = may();
-  document.body.style.setProperty("--photo", info.background ? `url(${JSON.stringify(info.background)})` : "none");
+  document.body.style.setProperty("--photo", info.background && asked.get("disableBackground") !== "true" && saved.get("theme") !== "theme9" ? `url(${JSON.stringify(info.background)})` : "none");
   account();
   look();
   if (data) paint();
@@ -295,16 +304,18 @@ function paint() {
     const pi = $("#pi");
     const known = d.pi && d.pi !== "?";
     text(pi, known ? `PI ${d.pi}${d.txInfo?.reg && d.txInfo.pi !== d.pi ? ` (${d.txInfo.pi})` : ""}` : "");
+    pi.style.opacity = 1 - (d.pi?.split("?").length - 1) * 0.2; // Not all of it is certain yet.
     pi.title = "Show this station on the FMDX map";
     if (known) pi.href = `https://maps.fmdx.org/#qth=${info.place ?? ""}&freq=${Number(d.freq) > 74 ? Number(d.freq).toFixed(1) : d.freq}&findPi=${d.pi}`;
     else pi.removeAttribute("href");
   });
   text($("#pty"), (info.rbds ? PTY_USA : PTY)[d.pty] ?? "");
-  when("flag", [d.country_iso, d.country_name], () => {
+  when("flag", [d.country_iso, d.country_name, d.ecc], () => {
     const known = !!d.country_iso && d.country_iso !== "UN";
     $("#flag").hidden = !known;
     if (known) $("#flag").src = `images/flags/${d.country_iso}.svg`;
     text($("#country"), known ? d.country_name : "");
+    $("#country").title = known && d.ecc ? `ECC ${Number(d.ecc).toString(16).toUpperCase()}` : "";
   });
 
   const lamp = (id, lit) => ($(id).dataset.lit = !!lit);
@@ -327,6 +338,7 @@ function paint() {
   choose("#ant", d.ant);
   choose("#agc", d.agc);
 
+  text($("#listeners"), d.users);
   text($("#users"), d.users === 1 ? "1 listener" : `${d.users} listeners`);
   when("af", [d.af, on], () => {
     const list = d.af.filter((f) => f !== on).sort((a, b) => a - b);
@@ -439,12 +451,12 @@ function drawHistory(now) {
 let lampCss = LAMPS.theme1[1];
 let lampColour = [1, 0.6, 0.2];
 function look() {
-  const asked = new URLSearchParams(location.search);
   const theme = [saved.get("theme"), asked.get("theme"), info.theme, "theme1"].find((t) => LAMPS[t]);
   lampCss = LAMPS[theme][1];
   lampColour = [1, 3, 5].map((i) => (parseInt(lampCss.slice(i, i + 2), 16) / 255) ** 1.6);
   document.documentElement.style.setProperty("--lamp", lampCss);
   $("#theme").value = theme;
+  $("link[rel=icon]").href = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#15171b"/><path d="M10 44h44M14 38v6M22 34v10M30 38v6M38 34v10M46 38v6M54 34v10" stroke="${lampCss}" stroke-width="3" stroke-linecap="round"/><path d="M35 12v32" stroke="#ff4a2b" stroke-width="5" stroke-linecap="round"/></svg>`)}`;
   when("meter", unit(), paintMeter);
 }
 
@@ -620,8 +632,12 @@ $("#entry").onsubmit = (e) => {
   if (to) tune(to, true);
 };
 
+// The number keys of an iPhone have no Enter, only a way to close them.
+$("#want").onblur = (e) => e.target.value && matchMedia("(pointer: coarse)").matches && $("#entry").requestSubmit();
+$("#freq").onclick = () => $("#want").focus();
+
 $("#ps").onclick = () => copy(`${data.freq} - ${data.pi} | ${data.ps} [${$("#signal").textContent} ${$("#unit").textContent}]`);
-$("#rt").onclick = () => copy([data.rt0, data.rt1].filter(Boolean).join("\n"));
+$("#rt").onclick = () => copy(`[0] RT: ${data.rt0}\n[1] RT: ${data.rt1}`);
 $("#tx-copy").onclick = () => {
   const t = data.txInfo;
   void copy(`${data.freq} - ${data.pi} | ${t.tx} [${t.city}, ${t.itu}] - ${far(t.dist)} | ${t.erp} kW`);
@@ -629,7 +645,9 @@ $("#tx-copy").onclick = () => {
 $("#tx-log").onclick = async () => {
   // Far stations come in by one of two ways, and only the listener knows which.
   let way = "";
-  if (data.txInfo.dist > 700) {
+  const recent = Date.now() - saved.get("fmlistLogTimestamp", 0) < 600000 && saved.get("fmlistLogChoice", "").split("type=")[1];
+  if (data.txInfo.dist > 700 && recent) way = recent; // Someone who logs a series is asked once in ten minutes.
+  else if (data.txInfo.dist > 700) {
     way = await new Promise((done) => {
       const box = h("dialog", { class: "sheet", onclose: () => (box.remove(), done(box.returnValue)) },
         h("form", { method: "dialog" }, h("h2", {}, "How did it get here?")),
@@ -638,6 +656,8 @@ $("#tx-log").onclick = async () => {
       box.showModal();
     });
     if (!way) return;
+    saved.set("fmlistLogChoice", `./log_fmlist?type=${way}`); // Same form as the original.
+    saved.set("fmlistLogTimestamp", Date.now());
   }
   const r = await fetch(`log_fmlist${way && `?type=${way}`}`).catch(() => null);
   say(r ? (await r.text()) || "Logged." : "The server does not answer.", !r?.ok);
@@ -680,14 +700,25 @@ $("#about-open").onclick = () => {
   clock = setInterval(tell, 10000);
 };
 $("#about").addEventListener("close", () => clearInterval(clock));
-$("#settings-open").onclick = () => $("#settings").showModal();
+let pings;
+$("#settings-open").onclick = () => {
+  $("#settings").showModal();
+  const ping = async () => {
+    const from = performance.now();
+    const ok = await fetch("ping", { cache: "no-store" }).then((r) => r.ok, () => false);
+    text($("#ping"), ok ? `Answers in ${Math.round(performance.now() - from)} ms.` : "The server does not answer.");
+  };
+  void ping();
+  pings = setInterval(ping, 5000);
+};
+$("#settings").addEventListener("close", () => clearInterval(pings));
 $("#theme").append(...Object.entries(LAMPS).map(([id, [name]]) => h("option", { value: id }, name)));
 $("#theme").onchange = (e) => {
   saved.set("theme", e.target.value);
-  look();
+  build(); // Amoled has no background picture.
 };
-const asked = new URLSearchParams(location.search).get("signalUnits");
-if (!saved.get("signalUnit") && UNITS[asked]) saved.set("signalUnit", asked);
+if (!saved.get("signalUnit") && UNITS[asked.get("signalUnits")]) saved.set("signalUnit", asked.get("signalUnits"));
+if (!saved.get("psUnderscores") && asked.get("psUnderscores")) saved.set("psUnderscores", asked.get("psUnderscores") === "true");
 $("#units").value = UNITS[saved.get("signalUnit")] ? saved.get("signalUnit") : "dbf";
 $("#units").onchange = (e) => {
   saved.set("signalUnit", e.target.value);

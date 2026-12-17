@@ -26,7 +26,11 @@ router.use((req, res, next) => {
     case '/': {
       const ban = helpers.isBanned(req);
       if (ban) return blocked(res.status(403), Array.isArray(ban) && ban[3]);
-      return send(configExists() ? 'index.html' : 'setup.html');
+      if (!configExists()) return send('setup.html');
+      // Programs that show a preview of a link do not run scripts, so the name is in the page itself.
+      const { tunerName, tunerDesc } = serverConfig.identification;
+      const words = { name: tunerName || 'FM-DX Webserver', about: helpers.removeMarkdown(tunerDesc || '') };
+      return res.set('Cache-Control', 'no-cache').send(fs.readFileSync(page('index.html'), 'utf8').replace(/<!--(name|about)-->/g, (_, w) => helpers.escapeHtml(words[w])));
     }
     case '/403': return blocked(res, req.query.reason);
     case '/setup':
