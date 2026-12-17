@@ -1,4 +1,4 @@
-import { $, h, LAMPS, say, signIn, text } from "./common.js";
+import { $, h, LAMPS, leaflet, say, signIn, streets, text } from "./common.js";
 
 let admin; // What the server knows, from /deck-admin.
 let config; // The saved settings.
@@ -203,17 +203,13 @@ function group({ title, about, fields, map }) {
 }
 
 async function showMap(el) {
-  if (!window.L) {
-    document.head.append(h("link", { rel: "stylesheet", href: "deck/lib/leaflet/leaflet.css" }));
-    await new Promise((done) => document.head.append(h("script", { src: "deck/lib/leaflet/leaflet.js", onload: done })));
-  }
+  const L = await leaflet();
   if (!el.isConnected) await new Promise(requestAnimationFrame);
   if (!el.isConnected) return;
-  const L = window.L;
   const at = [now("identification.lat"), now("identification.lon")].map(parseFloat);
   const known = at.every(Number.isFinite);
   const map = L.map(el, { worldCopyJump: true }).setView(known ? at : [48, 10], known ? 9 : 3);
-  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(map);
+  streets(L).addTo(map);
   let pin;
   const put = (where) => {
     where = where.wrap();

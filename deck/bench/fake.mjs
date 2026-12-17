@@ -5,7 +5,15 @@ import net from "node:net";
 
 const PASSWORD = "bench";
 const RATE = 48000;
-const state = { khz: 87500, signal: 45, stereo: true, mono: false, pi: "8201", ps: "BENCH FM", af: [98500, 101200, 104600], tp: true, text: "Nothing here is real", hz: 440, level: 0.25 };
+const state = { khz: 87500, signal: 45, stereo: true, mono: false, pi: "8201", ps: "BENCH FM", af: [98500, 101200, 104600], tp: true, text: "Nothing here is real", hz: 440, level: 0.25, right: 1, extra: "", scans: true };
+// What the list of transmitters knows, and what a band scan finds.
+const STATIONS = [
+  { khz: 89100, sig: 38, name: "R. North", pi: "8301", mast: 1 },
+  { khz: 98500, sig: 62, name: "Bench FM", pi: "8201", mast: 1 },
+  { khz: 101200, sig: 55, name: "Bench <b>Two</b>", pi: "8202", mast: 2 },
+  { khz: 98500, sig: 20, name: "Far Away", pi: "D301", mast: 3 },
+];
+const MASTS = { 1: { name: "Testville", itu: "HOL", lat: "52.100000", lon: "5.600000" }, 2: { name: "Hillside", itu: "HOL", lat: "52.500000", lon: "6.200000" }, 3: { name: "Farburg", itu: "D", lat: "48.100000", lon: "11.600000" } };
 const commands = [];
 let client = null;
 const say = (line) => client?.write(`${line}\n`);
@@ -42,12 +50,23 @@ function obey(line) {
     say(`T${state.khz}`);
   } else if (line[0] === "B") state.mono = value === "1";
   else if ("ZAGW".includes(line[0])) say(line);
+  else if (line[0] === "S") scan(line[1], Number(line.slice(2)));
+}
+
+// A band scan: three orders set the band, and a lone S starts it. The stations of STATIONS stand out from the noise.
+const range = { a: 87500, b: 108000, c: 100 };
+function scan(what, value) {
+  if (what) return void (what in range && (range[what] = value));
+  if (!state.scans) return;
+  const points = [];
+  for (let f = range.a; f <= range.b; f += range.c) points.push(`${f}=${Math.max(8 + ((f / 10) % 7) / 2, ...STATIONS.map((s) => s.sig - Math.abs(f - s.khz) * 0.25)).toFixed(1)}`);
+  setTimeout(say, 400, `U${points.join(", ")}, `); // The comma at the end is real: some firmware sends it.
 }
 
 // A capital letter means: forced to mono.
 const level = () => {
   const kind = state.stereo ? "s" : "m";
-  say(`S${state.mono ? kind.toUpperCase() : kind}${state.signal.toFixed(2)}`);
+  say(`S${state.mono ? kind.toUpperCase() : kind}${state.signal.toFixed(2)}${state.extra}`);
 };
 setInterval(level, 66);
 
@@ -96,7 +115,7 @@ setInterval(() => {
       phase += (2 * Math.PI * state.hz) / RATE;
       const v = Math.round(Math.sin(phase) * state.level * 32767);
       pcm.writeInt16LE(v, i * 4);
-      pcm.writeInt16LE(v, i * 4 + 2);
+      pcm.writeInt16LE(Math.round(v * state.right), i * 4 + 2);
     }
     phase %= 2 * Math.PI;
     for (const e of ears) e.write(pcm);
@@ -106,6 +125,13 @@ setInterval(() => {
 // ---------------------------------------------------------------- for the tests
 
 http.createServer((request, response) => {
+  // The two services on the internet that fake-net.cjs sends here.
+  if (request.url === "/api") {
+    const locations = Object.fromEntries(Object.entries(MASTS).map(([id, m]) => [id, { ...m, stations: STATIONS.filter((s) => s.mast === Number(id)).map((s, i) => ({ id: id * 100 + i, freq: s.khz / 1000, station: s.name, pol: "v", erp: 10, pi: s.pi, ps: s.name.padEnd(8, "_").replaceAll(" ", "_") })) }]));
+    return response.setHeader("Content-Type", "application/json").end(JSON.stringify({ locations }));
+  }
+  if (request.url === "/logos/HOL/") return response.end('<a href="../">../</a><a href="8201.svg">8201.svg</a>');
+  if (request.url === "/logos/HOL/8201.svg") return response.end('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 80" width="120" height="80"><rect width="120" height="80" rx="12" fill="#c81e3c"/><text x="60" y="52" font-family="sans-serif" font-weight="800" font-size="30" fill="#fff" text-anchor="middle">BENCH</text><script>fetch("/ran")</script></svg>');
   let body = "";
   request.on("data", (d) => (body += d));
   request.on("end", () => {

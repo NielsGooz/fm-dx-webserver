@@ -8,11 +8,12 @@ COPY index.js ./
 COPY server server
 COPY web web
 COPY plugins plugins
-COPY deck/server.js deck/server.js
+COPY deck/*.js deck/package.json deck/
 COPY deck/web deck/web
 COPY deck/bench/config.json ./config.json
-COPY deck/bench/fake.mjs /bench/fake.mjs
+COPY deck/bench/fake.mjs deck/bench/fake-net.cjs /bench/
 COPY deck/bench/arecord /usr/local/bin/arecord
 # Git on Windows may change line ends and drops the right to run.
 RUN sed -i 's/\r$//' /usr/local/bin/arecord && chmod +x /usr/local/bin/arecord
+ENV NODE_OPTIONS="--require /bench/fake-net.cjs"
 CMD ["sh", "-c", "node /bench/fake.mjs & exec node index.js"]

@@ -4,7 +4,7 @@ import { expect, test } from "@playwright/test";
 import { pause, START, tuner } from "./help.js";
 
 const NEW = "http://localhost:18081";
-const PATHS = [...new Set(readFileSync(new URL("../web/setup.js", import.meta.url), "utf8").matchAll(/\["((?:webserver|xdrd|audio|identification|password|antennas|extras|tunnel)\.[\w.]+|[a-z]\w+)", "/g).map((m) => m[1]))];
+const PATHS = [...new Set(readFileSync(`${__dirname}/../web/setup.js`, "utf8").matchAll(/\["((?:webserver|xdrd|audio|identification|password|antennas|extras|tunnel)\.[\w.]+|[a-z]\w+)", "/g).map((m) => m[1]))];
 
 async function signIn(page) {
   await page.goto("/setup");
@@ -147,7 +147,7 @@ test("the map sets the location", async ({ page }) => {
   await expect(page.locator('[data-path="identification.lat"]')).toHaveValue(/^-?\d+\.\d{6}$/);
   await expect(page.locator(".save-bar")).toContainText("2 changes");
   await page.getByRole("button", { name: "Undo" }).click();
-  await expect(page.locator('[data-path="identification.lat"]')).toHaveValue("");
+  await expect(page.locator('[data-path="identification.lat"]')).toHaveValue("52.000000");
 });
 
 test("a limit and a new name arrive on the page after a restart", async ({ page, browser }) => {
@@ -181,6 +181,8 @@ test("a limit and a new name arrive on the page after a restart", async ({ page,
   await page.request.post("/saveData", { data: first });
   page.once("dialog", (d) => d.accept());
   await page.request.post("/restart");
+  // Saving already removes the limit, so first see the server go down.
+  await expect.poll(() => guest.request.get("/ping").then(() => "up", () => "down"), { timeout: 20_000, intervals: [50] }).toBe("down");
   await expect.poll(() => guest.request.get("/deck-info").then((r) => r.json(), () => ({})).then((i) => i.limit), { timeout: 40_000 }).toBe(null);
   await expect.poll(async () => (await tuner()).connected, { timeout: 20_000 }).toBe(true);
 });

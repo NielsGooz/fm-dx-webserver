@@ -37,6 +37,16 @@ export const LAMPS = {
   theme9: ["Amoled", "#cccccc"],
 };
 
+/** Loads the map once, and only for who opens it. */
+export async function leaflet() {
+  if (!window.L) {
+    document.head.append(h("link", { rel: "stylesheet", href: "deck/lib/leaflet/leaflet.css" }));
+    await new Promise((done, fail) => document.head.append(h("script", { src: "deck/lib/leaflet/leaflet.js", onload: done, onerror: fail })));
+  }
+  return window.L;
+}
+export const streets = (L) => L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' });
+
 let timer;
 /** One message at a time, read out by screen readers. */
 export function say(message, bad = false) {

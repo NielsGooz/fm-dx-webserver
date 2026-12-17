@@ -1,5 +1,9 @@
 import { $, copy, h, LAMPS, saved, say, signIn, socketUrl, text } from "./common.js";
 import { createGlass } from "./glass.js";
+import { createMap } from "./map.js";
+import { createMeters } from "./meters.js";
+import { createPresets } from "./presets.js";
+import { createScan } from "./scan.js";
 import { createSound } from "./sound.js";
 
 const PTY = ["", "News", "Current affairs", "Information", "Sport", "Education", "Drama", "Culture", "Science", "Varied", "Pop music", "Rock music", "Easy listening", "Light classical", "Serious classical", "Other music", "Weather", "Finance", "Children's programmes", "Social affairs", "Religion", "Phone-in", "Travel", "Leisure", "Jazz music", "Country music", "National music", "Oldies music", "Folk music", "Documentary", "Alarm test", "Alarm"];
@@ -23,6 +27,9 @@ const may = () => info.admin || (!info.adminLock && (!info.passwordLock || info.
 
 /** Every order to the tuner goes through here. The server bans whoever sends eight in 20 ms, so they go out at most 8 times a second. */
 const orders = new Map();
+const lately = {};
+/** How a switch stands: what was asked in the last second, because the answer of the tuner is still on its way. Otherwise what the tuner says. */
+const stands = (kind, now) => (Date.now() - (lately[kind]?.at ?? 0) < 1000 ? lately[kind].value : String(now));
 function order(kind, line) {
   if (!may()) {
     say(info.adminLock ? "The owner locked the tuner for now." : "You need the password to use this tuner. Sign in under Settings.", true);
@@ -32,6 +39,7 @@ function order(kind, line) {
     say("There is no connection with the server. Trying again.", true);
     return false;
   }
+  lately[kind] = { value: line.slice(1), at: Date.now() };
   orders.set(kind, line); // A newer order of the same kind replaces the one that still waits.
   sendTimer ??= setTimeout(flush, Math.max(0, sendAt - Date.now()));
   return true;
@@ -48,7 +56,7 @@ function flush() {
 
 function tune(to, direct = false) {
   to = Math.round(to);
-  if (!data) return; // A step from a guess would move the tuner of everyone.
+  if (!data) return say("Still connecting. Try again in a moment."); // A step from a guess would move the tuner of everyone.
   if (!(to >= 100)) return;
   const [low, high] = info.limit ?? [0, Infinity];
   if (to < low * 1000 || to > high * 1000) return say(`This tuner goes from ${low} to ${high} MHz.`, true);
@@ -125,6 +133,7 @@ async function refresh() {
     const r = await fetch("deck-info", { cache: "no-store" });
     if (!r.ok) return;
     const fresh = await r.json();
+    scan.tell();
     if (JSON.stringify(fresh) === JSON.stringify(info)) return;
     info = fresh;
     build();
@@ -148,12 +157,13 @@ function build() {
 
   const xdr = info.device === "xdr";
   const filters = xdr || info.device === "tef";
+  const filter = (i) => Number(stands("filters", `${Number(data.eq)}${Number(data.ims)}`)[i]);
   const toggle = (id, label, title, press) => h("button", { class: "key", id, title, "aria-pressed": "false", onclick: () => data && press() }, label);
   $("#switches").replaceChildren(
     ...[
-      toggle("mono", "Mono", "Less noise on a weak station", () => order("mono", `B${data.stForced ? 0 : 1}`)),
-      filters && toggle("eq", xdr ? "RF+" : "cEQ", xdr ? "5 dB more gain" : "Makes the bandwidth smaller when there is noise", () => order("filters", `G${Number(data.eq) ? 0 : 1}${Number(data.ims)}`)),
-      filters && toggle("ims", xdr ? "IF+" : "iMS", xdr ? "6 dB more gain" : "Less distortion from reflections", () => order("filters", `G${Number(data.eq)}${Number(data.ims) ? 0 : 1}`)),
+      toggle("mono", "Mono", "Less noise on a weak station", () => order("mono", `B${stands("mono", Number(data.stForced)) === "1" ? 0 : 1}`)),
+      filters && toggle("eq", xdr ? "RF+" : "cEQ", xdr ? "5 dB more gain" : "Makes the bandwidth smaller when there is noise", () => order("filters", `G${filter(0) ? 0 : 1}${filter(1)}`)),
+      filters && toggle("ims", xdr ? "IF+" : "iMS", xdr ? "6 dB more gain" : "Less distortion from reflections", () => order("filters", `G${filter(0)}${filter(1) ? 0 : 1}`)),
       info.bandwidths.length && pick("Bandwidth", info.bandwidths, "W", "bw"),
       info.antennas.length && pick("Antenna", info.antennas, "Z", "ant"),
       info.agc && pick("AGC", [{ value: 0, label: "Auto" }, { value: 1, label: "High" }, { value: 3, label: "Medium" }, { value: 2, label: "Low" }], "A", "agc"),
@@ -161,6 +171,9 @@ function build() {
   );
   $("#presets").replaceChildren(...info.presets.map((f, i) => info.presets.indexOf(f) === i && h("button", { class: "key", title: `F${i + 1}`, onclick: () => tune(f * 1000, true) }, f.toFixed(digits(f)))).filter(Boolean));
   $("#chat-open").hidden = !info.chat;
+  $("#map-open").hidden = !info.masts;
+  meters.mpx = info.mpx;
+  if (info.scanned && info.scanned !== scan.found?.at) void scan.load();
   if (info.chat) chat();
   $("#units-field").hidden = info.device === "sdr";
   text($("#version"), `FM-DX Webserver ${info.version} by FMDX.org, with the Deck pages.`);
@@ -233,6 +246,7 @@ function band(mhz) {
   return [[87.5, 108], [64, 87.5], [0.144, 0.52], [0.52, 1.71], [1.71, 30], [108, 137]].find(([a, b]) => mhz >= a && mhz <= b) ?? [Math.floor(mhz) - 5, Math.floor(mhz) + 5];
 }
 let scale = [87.5, 108];
+const spell = (f) => (f / 1000).toFixed(digits(f / 1000));
 const digits = (mhz) => (mhz < 30 ? 3 : Math.round(mhz * 1000) % 100 ? 2 : 1);
 
 function paintDial() {
@@ -270,6 +284,8 @@ function paintFrequency() {
 }
 
 const unit = () => (info.device === "sdr" ? ["dB SNR", 0] : (UNITS[saved.get("signalUnit")] ?? UNITS.dbf));
+/** Address of the logo, when the list of transmitters knows the station. */
+const logo = (t) => (t?.tx?.length > 1 ? `deck-logo?${new URLSearchParams({ pi: t.pi, itu: t.itu, name: t.tx })}` : "");
 const recent = [];
 const past = []; // [time, signal, kHz]
 
@@ -288,6 +304,11 @@ function paint() {
   text($("#unit"), name);
   const top = parseFloat(d.sigTop ?? "");
   text($("#top"), Number.isFinite(top) ? (top + shift).toFixed(1) : "-");
+
+  const [, same, next] = String(d.sigRaw ?? "").split(",").map((n) => parseInt(n, 10));
+  const disturbed = [[same, "same channel"], [next, "channel beside"]].filter(([n]) => n >= 0 && n <= 100).map(([n, what]) => `${what} ${n}%`).join(", ");
+  $("#disturbed").hidden = !disturbed;
+  text($("#disturbed"), `Disturbed: ${disturbed}`);
 
   const under = saved.get("psUnderscores") === "true";
   when("ps", [d.ps, d.ps_errors, under], () => {
@@ -344,6 +365,14 @@ function paint() {
     const list = d.af.filter((f) => f !== on).sort((a, b) => a - b);
     $("#af").replaceChildren(...(list.length ? list.map((f) => h("button", { class: "key", onclick: () => tune(f, true) }, (f / 1000).toFixed(1))) : [h("p", { class: "small" }, "This station names no other frequencies.")]));
   });
+  when("logo", logo(d.txInfo), () => {
+    $("#logo").hidden = true; // Shows itself when it is there.
+    fitName();
+    $("#logo").removeAttribute("src");
+    if (logo(d.txInfo)) $("#logo").src = logo(d.txInfo);
+  });
+  when("preset", [on, d.ant], presets.mark);
+  atlas.follow();
   when("tx", [d.txInfo, saved.get("imperialUnits"), info.fmlist], paintTransmitter);
 }
 
@@ -466,10 +495,33 @@ const sound = createSound((state) => {
   const el = $("#listen");
   el.setAttribute("aria-pressed", state !== "off");
   el.dataset.state = state;
+  $("#sound").dataset.on = state !== "off";
   text($("span", el), { off: "Listen", connecting: "One moment", on: "Listening", lost: "Trying again" }[state]);
   if (state === "lost") say("The sound stopped. Trying again.", true);
 });
-const glass = createGlass($("#glass canvas"), (a, b) => sound.band(a, b));
+const scan = createScan({
+  tune,
+  may,
+  view: () => ({ scale, khz: khz(), lamp: lampCss, unit: unit()[0], shift: unit()[1], name: spell }),
+});
+/** The name, once every letter came in. 10 means that a letter did not come yet. Until then the name in the list of transmitters. */
+const wholeName = (d) => (d.ps && d.ps !== "?" && !(d.ps_errors ?? "").split(",").includes("10") ? d.ps.trim() : d.txInfo?.tx ?? "");
+const presets = createPresets({
+  now: () => data && { khz: Math.round(data.freq * 1000), ant: info.antennas.length ? String(data.ant) : "", name: wholeName(data), logo: $("#logo").hidden ? "" : $("#logo").getAttribute("src") },
+  recall: (f, ant) => {
+    if (data && ant !== "" && stands("ant", data.ant) !== ant && info.antennas.some((a) => String(a.value) === ant)) order("ant", `Z${ant}`);
+    tune(f, true);
+  },
+  name: spell,
+  antennas: () => info.antennas,
+});
+const atlas = createMap({ now: () => ({ khz: khz(), here: (info.place ?? []).map(parseFloat), id: data?.txInfo?.id }), tune, far, name: spell });
+const meters = createMeters({ sound, lamp: () => lampCss });
+$("#logo").onload = () => {
+  $("#logo").hidden = false;
+  fitName(); // There is less room for the name now.
+};
+const glass = createGlass($("#glass canvas"), (a, b) => sound.glow(a, b));
 const needle = { x: 0.5, v: 0, held: null };
 const hand = { pos: 0, v: 0 };
 const colour = [...lampColour];
@@ -504,6 +556,8 @@ function frame(now) {
   }
   for (const el of $("#meter").querySelectorAll(".vu-hand")) el.style.transform = `rotate(${angle(hand.pos).toFixed(2)}deg)`;
   drawHistory(now);
+  scan.draw();
+  meters.draw(dt);
 }
 
 // ---------------------------------------------------------------- controls
@@ -664,7 +718,8 @@ $("#tx-log").onclick = async () => {
 };
 
 addEventListener("keydown", (e) => {
-  if (e.defaultPrevented || e.ctrlKey || e.altKey || e.shiftKey || e.metaKey || $("dialog[open]") || !data) return;
+  // On many keyboards a bracket needs AltGr, which counts as Ctrl and Alt.
+  if (e.defaultPrevented || ((e.ctrlKey || e.altKey || e.shiftKey || e.metaKey) && !"[]".includes(e.key)) || $("dialog[open]") || !data) return;
   if (e.target.closest?.("input, select, textarea, #volume")) return;
   const acts = {
     ArrowRight: () => turn(1),
@@ -673,8 +728,10 @@ addEventListener("keydown", (e) => {
     ArrowDown: () => fine(-1),
     b: () => before && tune(before, true),
     r: () => tune(khz()),
+    "[": () => presets.move(-1, khz()),
+    "]": () => presets.move(1, khz()),
     Delete: () => {
-      const i = info.antennas.findIndex((a) => a.value === Number(data.ant));
+      const i = info.antennas.findIndex((a) => String(a.value) === stands("ant", data.ant));
       if (info.antennas.length) order("ant", `Z${info.antennas[(i + 1) % info.antennas.length].value}`);
     },
   };
@@ -804,7 +861,7 @@ new ResizeObserver(fitName).observe($(".readout"));
 void document.fonts.ready.then(fitName);
 setVolume(volume());
 look();
-window.deck = { sound, parse }; // For the tests.
+window.deck = { sound, parse, meters }; // For the tests.
 await refresh();
 connect();
 setInterval(refresh, 10000);

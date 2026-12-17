@@ -12,14 +12,38 @@ They stay at `/?old` and `/setup?old`. You need them for plugins: plugins change
 
 Choices that visitors saved in the original, such as theme and signal unit, also count here.
 
+## Built in, where the original needs plugins
+
+| Here | Does the work of | By |
+|---|---|---|
+| Band scan under the dial. Click a station to tune | Spectrum Graph | AmateurAudioDude |
+| Presets: four banks of ten, with name, logo and antenna | Preset Buttons | AmateurAudioDude |
+| Logo of the station | Station Logo | Highpoint |
+| Map and list of transmitters | Livemap | Highpoint |
+| Levels, spectrum, wave, and how much other stations disturb | MetricsMonitor | Highpoint |
+| Seven ways to show the sound | VisualEQ | Overland-DX |
+
+The code is new. Deck reads the presets and the preset files of Preset Buttons. Those plugins do not have to be installed, with one exception: the pilot, RDS and MPX levels come from the server part of MetricsMonitor. Deck shows them when that is installed and switched on.
+
+Left out: the scan that repeats itself, the scan at start-up, turning an antenna rotor from the map, and searching for logos with a search engine.
+
+A scan stops the sound for everyone for a moment. Only who may tune may scan, one scan at a time, with three seconds between them. Not every tuner can scan. Deck says so when no answer comes.
+
+### What goes to other services
+
+- Logos: the server gets them from tef.noobish.eu and passes them on. Visitors do not contact that site. Files in `web/logos` come first.
+- Transmitters: the list that the original server already gets from maps.fmdx.org.
+- Map: the browser of the visitor loads the streets from OpenStreetMap, only after opening the map.
+- A preset with a logo from another site loads that picture in the browser of who made the preset.
+
 ## Delay
 
 Measured with the test bench, server and browser on one computer. The delay of a real sound card and of the internet come on top.
 
 | | Original | Deck |
 |---|---|---|
-| Change of the sound until the page plays it | 433 ms | 245 ms |
-| New frequency on the page | 49 ms | 53 ms |
+| Change of the sound until the page plays it | 433 ms | 228 ms |
+| New frequency on the page | 49 ms | 48 ms |
 
 Deck has its own player (`web/sound.js`). It keeps 0.12 s of sound in stock, and more when the network is uneven. The stock never ran dry in ten minutes of listening, and 20 seconds of tone had no clicks.
 
@@ -44,7 +68,7 @@ npm --prefix deck test
 docker compose -f deck/bench/compose.yaml down
 ```
 
-The page is then on http://localhost:18080. The bench cannot reach the services on the internet that the server uses.
+The page is then on http://localhost:18080. The bench cannot reach the internet. The fake tuner also stands in for maps.fmdx.org and tef.noobish.eu, with four stations that do not exist.
 
 The tests print lines that start with `MEASURED`. Sound is measured where the page hands it to the loudspeaker, so the delay of the sound card itself is not in it.
 
@@ -58,4 +82,4 @@ GPL-3.0, like the rest of this repository. With their own licence, next to the f
 - `web/font`, Archivo: SIL Open Font License 1.1
 - `web/lib/leaflet`, Leaflet 1.9.4: BSD 2-Clause
 
-The map in the setup loads its pictures from OpenStreetMap, only when the owner opens the part with the location.
+The map in the setup also loads its streets from OpenStreetMap, only when the owner opens the part with the location.

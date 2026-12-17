@@ -48,10 +48,11 @@ export function cutter() {
 
 /** state: "off", "connecting", "on" or "lost". */
 export function createSound(onState) {
-  let audio, gain, ear, socket, retry, watch;
+  let audio, gain, ear, fine, sides, socket, retry, watch;
   let state = "off";
   let volume = 1;
   let spectrum = new Uint8Array(1024);
+  const wide = new Uint8Array(2048);
   let late = 0;
   const set = (s) => s !== state && onState((state = s));
 
@@ -134,9 +135,16 @@ export function createSound(onState) {
       if (!audio) {
         if (navigator.audioSession) navigator.audioSession.type = "playback"; // iPhone: also with the ring switch off.
         audio = new AudioContext({ sampleRate: 48000, latencyHint: "interactive" });
-        ear = new AnalyserNode(audio, { fftSize: 2048, smoothingTimeConstant: 0.72 });
+        ear = new AnalyserNode(audio, { fftSize: 2048, smoothingTimeConstant: 0.72, channelCount: 2, channelCountMode: "explicit" });
         gain = new GainNode(audio, { gain: volume * volume });
         ear.connect(gain).connect(audio.destination);
+        const split = new ChannelSplitterNode(audio, { numberOfOutputs: 2 });
+        sides = [0, 1].map(() => new AnalyserNode(audio, { fftSize: 2048 }));
+        ear.connect(split);
+        // The meters show the whole range. The glass above looks only at what is easy to see.
+        fine = new AnalyserNode(audio, { fftSize: 4096, smoothingTimeConstant: 0.6, minDecibels: -85, maxDecibels: -8 });
+        ear.connect(fine);
+        sides.forEach((s, i) => split.connect(s, i));
       }
       void audio.resume();
       set("connecting");
@@ -157,11 +165,21 @@ export function createSound(onState) {
     },
     /** Call once per frame, before `band`. */
     listen() {
-      if (state === "on") ear.getByteFrequencyData(spectrum);
-      else spectrum.fill(0);
+      if (state !== "on") return [spectrum, wide].forEach((s) => s.fill(0));
+      ear.getByteFrequencyData(spectrum);
+      fine.getByteFrequencyData(wide);
+    },
+    /** The last 2048 samples of the left (0) or right (1) side. */
+    wave(side, samples) {
+      if (state === "on") sides[side].getFloatTimeDomainData(samples);
+      else samples.fill(0);
+    },
+    /** The same for the glass. */
+    glow(from, to) {
+      return this.band(from, to, spectrum);
     },
     /** Loudest level between two frequencies, 0 to 1. */
-    band(from, to) {
+    band(from, to, spectrum = wide) {
       const scale = spectrum.length / ((audio?.sampleRate ?? 48000) / 2);
       const a = from * scale;
       const b = to * scale;

@@ -89,6 +89,7 @@ test("tunes with the field, the keys, the knob, the dial and the lists", async (
   await expect(freq).toHaveText("104.6");
 
   // A quarter turn of the knob is six clicks.
+  await page.locator("#wheel").scrollIntoViewIfNeeded();
   const k = await page.locator("#wheel").boundingBox();
   const at = (deg) => [k.x + k.width / 2 + 70 * Math.sin((deg * Math.PI) / 180), k.y + k.height / 2 - 70 * Math.cos((deg * Math.PI) / 180)];
   await page.mouse.move(...at(0));
@@ -97,6 +98,7 @@ test("tunes with the field, the keys, the knob, the dial and the lists", async (
   await page.mouse.up();
   await sent("T105200");
 
+  await page.locator("#dial").scrollIntoViewIfNeeded();
   const d = await page.locator("#dial").boundingBox();
   const x = (mhz) => d.x + ((mhz - 87.5) / 20.5) * d.width;
   await page.mouse.move(x(105), d.y + 60);
@@ -168,6 +170,13 @@ test("switches filters, bandwidth, antenna and mono", async ({ page }) => {
   await expect(page.locator("#ant")).toHaveValue("0");
   await page.locator("#bw").selectOption({ label: "Auto" });
   await sent("W0");
+  // Quick presses count on, although the tuner did not answer yet.
+  await forget();
+  await page.evaluate(() => ["#eq", "#ims", "#eq"].forEach((id) => document.querySelector(id).click()));
+  await sent("G01");
+  await pause(400);
+  await page.locator("#ims").click();
+  await sent("G00");
 });
 
 test("a link in a chat program shows the name", async ({ page }) => {

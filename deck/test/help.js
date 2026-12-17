@@ -2,7 +2,7 @@
 const BENCH = "http://127.0.0.1:19000";
 export const tuner = async (change) => (await fetch(BENCH, change && { method: "PUT", body: JSON.stringify(change) })).json();
 export const forget = () => fetch(BENCH, { method: "DELETE" });
-export const START = { khz: 98500, signal: 45, stereo: true, mono: false, pi: "8201", ps: "BENCH FM", tp: true, text: "Nothing here is real", hz: 440, level: 0.25 };
+export const START = { khz: 98500, signal: 45, stereo: true, mono: false, pi: "8201", ps: "BENCH FM", tp: true, text: "Nothing here is real", hz: 440, level: 0.25, right: 1, extra: "", scans: true };
 
 /** Puts an ear of our own on whatever the page sends to the loudspeaker. Call it before the page opens. */
 export const listen = (page) =>

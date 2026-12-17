@@ -2,7 +2,7 @@
   "webserver": { "webserverIp": "0.0.0.0", "webserverPort": 8080, "presets": ["89.1", "94.3", "98.5", "101.2"] },
   "xdrd": { "wirelessConnection": true, "xdrdIp": "127.0.0.1", "xdrdPort": 7373, "xdrdPassword": "bench" },
   "audio": { "audioDevice": "fake", "ffmpeg": false },
-  "identification": { "tunerName": "Bench", "tunerDesc": "A tuner that **does not exist**", "contact": "nobody" },
+  "identification": { "tunerName": "Bench", "tunerDesc": "A tuner that **does not exist**", "contact": "nobody", "lat": "52.000000", "lon": "5.000000" },
   "password": { "tunePass": "tune-bench", "adminPass": "admin-bench" },
   "antennas": { "enabled": true, "ant1": { "enabled": true, "name": "Roof" }, "ant2": { "enabled": true, "name": "Attic" } },
   "bwSwitch": true

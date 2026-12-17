@@ -11,6 +11,8 @@ const { serverConfig, configExists, configPath } = require('../server/server_con
 const { parseAudioDevice } = require('../server/stream/parser');
 const { allPluginConfigs } = require('../server/plugins');
 const { version } = require('../package.json');
+const scan = require('./scan');
+const stations = require('./stations');
 
 const router = express.Router();
 const page = (name) => path.join(__dirname, 'web', name);
@@ -39,6 +41,17 @@ router.use((req, res, next) => {
   next();
 });
 
+/** Whether the server part of the MetricsMonitor plugin measures the pilot, MPX and RDS, and how often per second it samples. */
+function mpx() {
+  if (!(serverConfig.plugins || []).some((p) => /metricsmonitor/i.test(p))) return null;
+  try {
+    const { MPXmode, sampleRate } = JSON.parse(fs.readFileSync(path.join(__dirname, '../plugins_configs/metricsmonitor.json'), 'utf8'));
+    return MPXmode === 'off' ? null : { rate: Number(sampleRate) || 48000 };
+  } catch {
+    return null;
+  }
+}
+
 /** What the main page shows besides the live data. The page asks again now and then, because the locks can change. */
 router.get('/deck-info', (req, res) => {
   const { identification: id, webserver: web, antennas, extras } = serverConfig;
@@ -62,11 +75,43 @@ router.get('/deck-info', (req, res) => {
     chat: !!web.chatEnabled,
     fmlist: !!extras.fmlistIntegration && (!extras.fmlistAdminOnly || !!req.session.isTuneAuthenticated),
     plugins: (serverConfig.plugins || []).length,
+    mpx: mpx(),
+    masts: stations.known(),
+    scanned: scan.last()?.at ?? null,
     admin: !!req.session.isAdminAuthenticated,
     tune: !!req.session.isTuneAuthenticated,
     adminLock: !!serverConfig.lockToAdmin,
     passwordLock: !serverConfig.publicTuner,
   });
+});
+
+/** The last band scan on this antenna, with the station that is probably on each frequency. */
+router.get('/deck-scan', (req, res) => {
+  const found = scan.last();
+  if (!found) return res.json(null);
+  const names = stations.likely();
+  res.json({ at: found.at, points: found.points.map(([khz, sig]) => (names.has(khz) ? [khz, sig, names.get(khz).text] : [khz, sig])) });
+});
+
+/** A scan moves the tuner, so it asks for the same right as tuning. */
+router.post('/deck-scan', express.json({ limit: '1kb' }), async (req, res) => {
+  const { isAdminAuthenticated: admin, isTuneAuthenticated: tune } = req.session;
+  if (helpers.isBanned(req) || !(admin || (!serverConfig.lockToAdmin && (serverConfig.publicTuner || tune)))) return res.status(403).json({ message: 'You may not use this tuner.' });
+  const [status, message] = (await scan.start(req.body)) ?? [200];
+  res.status(status).json({ message });
+});
+
+/** Transmitters within some kilometres: on one frequency, or all of them up to 300 km. */
+router.get('/deck-masts', (req, res) => {
+  const khz = Number(req.query.khz) || null;
+  res.json(stations.near(Math.min(Number(req.query.km) || 100, khz ? 4000 : 300), khz));
+});
+
+router.get('/deck-logo', async (req, res) => {
+  const found = await stations.logo(req.query);
+  if (!found) return res.set('Cache-Control', 'max-age=3600').status(404).end();
+  // An SVG can hold a script. As a picture it never runs, and this stops it when someone opens the address itself.
+  res.set({ 'Content-Type': found.type, 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox", 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'max-age=604800' }).send(found.body);
 });
 
 /** What the setup page shows besides the settings. Open to all until there is a first setup, as `/getData` is. */
