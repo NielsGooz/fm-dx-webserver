@@ -6,6 +6,10 @@ New pages for FM-DX Webserver, made in the style of [BingBong](https://github.co
 
 Installing and starting work as in the original. There is no build step: `web` holds plain HTML, CSS and JavaScript modules, and `server.js` serves them.
 
+## Beside the original
+
+On the branch `experimental` the new pages are at `/experimental`, and the original ones stay where they were. One server runs both, so they share the tuner, the sound, the sign-in and the settings. `mount.js` does this.
+
 ## The original pages
 
 They stay at `/?old` and `/setup?old`. You need them for plugins: plugins change the original page, so **they do not show in the new one**. You can switch them on and off in the new setup.

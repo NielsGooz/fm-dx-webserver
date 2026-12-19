@@ -343,7 +343,7 @@ client.on('error', (err) => {
 
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, '../web'));
-app.use(require('../deck/server')); // Deck: the new pages. Before the old ones, which stay at /?old
+require('../deck/mount')(app, httpServer, endpoints); // Deck: the new pages, at /experimental
 app.use('/', endpoints);
 
 /**
