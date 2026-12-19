@@ -10,6 +10,8 @@ Installing and starting work as in the original. There is no build step: `web` h
 
 On the branch `experimental` the new pages are at `/experimental`, and the original ones stay where they were. One server runs both, so they share the tuner, the sound, the sign-in and the settings. `mount.js` does this.
 
+The plugin `Experimental` puts a button and a switch on the original page. Who uses it gets the new pages on that device from then on, until **Back to the original page** in the settings. The server remembers this in one cookie, `experimental=1`, for 400 days after the last visit. `test/switch.spec.js` tests it. The other tests expect the new pages at `/`, as on the branch `deck`.
+
 ## The original pages
 
 They stay at `/?old` and `/setup?old`. You need them for plugins: plugins change the original page, so **they do not show in the new one**. You can switch them on and off in the new setup.

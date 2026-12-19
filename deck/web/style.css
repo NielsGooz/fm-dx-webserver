@@ -382,6 +382,7 @@ dialog {
   dt { color: var(--ink-2); }
   [role="alert"] { color: oklch(0.83 0.12 28); &:empty { display: none; } }
 }
+#old { justify-self: start; }
 .close { width: 36px; height: 36px; margin: -6px -8px -6px 0; border-radius: 6px; font-size: 24px; line-height: 1; color: var(--ink-2); &:hover { color: var(--ink); } }
 .field { display: grid; gap: 6px; font-size: 14px; font-weight: 600; :is(input, select, textarea) { width: 100%; } }
 .toggle { display: flex; align-items: center; gap: 12px; min-height: 30px; input { flex: none; width: 19px; height: 19px; cursor: pointer; } }

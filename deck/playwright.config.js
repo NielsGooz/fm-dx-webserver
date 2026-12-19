@@ -7,7 +7,7 @@ export default defineConfig({
   timeout: 120_000,
   reporter: "list",
   use: {
-    baseURL: "http://localhost:18080",
+    baseURL: process.env.BASE_URL ?? "http://localhost:18080",
     channel: process.env.CHANNEL ?? "msedge",
     launchOptions: { args: ["--autoplay-policy=no-user-gesture-required"] },
   },

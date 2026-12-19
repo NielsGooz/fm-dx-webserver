@@ -177,7 +177,9 @@ function build() {
   if (info.chat) chat();
   $("#units-field").hidden = info.device === "sdr";
   text($("#version"), `FM-DX Webserver ${info.version} by FMDX.org, with the Deck pages.`);
-  $("#old").hidden = !info.plugins;
+  const beside = location.pathname.endsWith("/experimental/"); // Then this device can have chosen these pages, and `off` forgets that.
+  if (beside) Object.assign($("#old"), { href: "off", textContent: "Back to the original page" });
+  $("#old").hidden = !beside && !info.plugins;
   $("#lock").hidden = !info.adminLock && !info.passwordLock;
   text($("#lock span"), info.adminLock ? "Only administrators can tune" : "Tuning needs a password");
   $("#lock").title = $("#lock span").textContent;
