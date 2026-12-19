@@ -249,7 +249,27 @@ test("shows the pilot, RDS and MPX when the server measures them", async ({ page
 });
 
 test("shows how much other stations disturb", async ({ page }) => {
-  await expect(page.locator("#disturbed")).toBeHidden();
+  await expect(page.locator("#same")).toBeHidden();
   await tuner({ extra: ",12,-1" });
-  await expect(page.locator("#disturbed")).toHaveText("Disturbed: same channel 12%");
+  await expect(page.locator("#same dd")).toHaveText("12%");
+  await expect(page.locator("#beside")).toBeHidden();
+});
+
+test("shows the pilot, and how much of the RDS arrives whole", async ({ page }) => {
+  const good = async () => parseInt(await page.locator("#rds-good dd").textContent(), 10);
+  await expect.poll(good, { timeout: 15000 }).toBeGreaterThan(90); // From the tuner, through the server.
+  let part = "0548"; // Three blocks of four are whole.
+  await page.routeWebSocket(/\/rdsspy$/, (ws) => {
+    const t = setInterval(() => part && ws.send(Buffer.from(`G:\r\n83C7${part}9293----\r\n\r\n`)), 1000 / (1187.5 / 104));
+    ws.onClose(() => clearInterval(t));
+  });
+  await page.goto("/");
+  await expect(page.locator("#pilot dd")).toHaveText("Heard");
+  await page.waitForTimeout(6000); // The page looks back 5 seconds.
+  expect(await good()).toBeGreaterThan(65);
+  expect(await good()).toBeLessThan(80);
+  part = "";
+  await expect(page.locator("#rds-good dd")).toHaveText("None", { timeout: 15000 });
+  await tuner({ stereo: false });
+  await expect(page.locator("#pilot dd")).toHaveText("Not heard");
 });

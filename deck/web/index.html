@@ -69,7 +69,13 @@
         <svg class="vu" id="meter" viewBox="0 0 300 176" role="img" aria-label="Signal meter"></svg>
         <div class="reception">
           <div class="scope"><canvas id="history" role="img" aria-label="Signal of the last minute"></canvas></div>
-          <p class="figures"><b id="signal"></b> <span id="unit"></span><span>Highest <b id="top"></b></span><span id="disturbed" title="How much other stations disturb this one, measured by the tuner" hidden></span></p>
+          <p class="figures"><b id="signal"></b> <span id="unit"></span><span>Highest <b id="top"></b></span></p>
+          <dl class="gauges">
+            <div id="pilot" title="The 19 kHz tone with which a station says that it sends stereo"><dt>Pilot</dt><dd></dd></div>
+            <div id="rds-good" title="How much of the station data arrives without errors, in the last seconds"><dt>RDS</dt><dd></dd></div>
+            <div id="same" title="How much a station on the same frequency disturbs, measured by the tuner" data-bad hidden><dt>Same channel</dt><dd></dd></div>
+            <div id="beside" title="How much a station on the frequency beside it disturbs, measured by the tuner" data-bad hidden><dt>Channel beside</dt><dd></dd></div>
+          </dl>
           <div class="keys" id="switches"></div>
         </div>
       </section>

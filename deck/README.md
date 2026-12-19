@@ -26,10 +26,12 @@ Choices that visitors saved in the original, such as theme and signal unit, also
 | Presets: four banks of ten, with name, logo and antenna | Preset Buttons | AmateurAudioDude |
 | Logo of the station | Station Logo | Highpoint |
 | Map and list of transmitters | Livemap | Highpoint |
-| Levels, spectrum, wave, and how much other stations disturb | MetricsMonitor | Highpoint |
+| Levels, spectrum, wave, pilot, RDS, and how much other stations disturb | MetricsMonitor | Highpoint |
 | Seven ways to show the sound | VisualEQ | Overland-DX |
 
-The code is new. Deck reads the presets and the preset files of Preset Buttons. Those plugins do not have to be installed, with one exception: the pilot, RDS and MPX levels come from the server part of MetricsMonitor. Deck shows them when that is installed and switched on.
+The code is new. Deck reads the presets and the preset files of Preset Buttons. Those plugins do not have to be installed, with one exception: the levels of the pilot, RDS and MPX in kHz come from the server part of MetricsMonitor. Deck shows them when that is installed and switched on. That takes a tuner that passes on the whole FM signal, at 192 kHz.
+
+Every tuner gives the rest. Pilot says whether the tuner hears the stereo tone. RDS says how much of the station data arrives without errors.
 
 Left out: the scan that repeats itself, the scan at start-up, turning an antenna rotor from the map, and searching for logos with a search engine.
 
@@ -48,10 +50,10 @@ Measured with the test bench, server and browser on one computer. The delay of a
 
 | | Original | Deck |
 |---|---|---|
-| Change of the sound until the page plays it | 433 ms | 228 ms |
-| New frequency on the page | 49 ms | 48 ms |
+| Change of the sound until the page plays it | 448 ms | 632 ms |
+| New frequency on the page | 45 ms | 52 ms |
 
-Deck has its own player (`web/sound.js`). It keeps 0.12 s of sound in stock, and more when the network is uneven. The stock never ran dry in ten minutes of listening, and 20 seconds of tone had no clicks.
+Deck has its own player (`web/sound.js`). It measures how late the sound arrives and keeps that much in stock: 0.2 s at least, 2.5 s at most. So the delay grows on a bad network, and the sound goes on. A stop that is longer than the stock is still a silence. 20 seconds of tone had no clicks.
 
 ## Changes against the original
 

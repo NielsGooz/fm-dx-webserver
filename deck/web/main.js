@@ -290,13 +290,53 @@ const unit = () => (info.device === "sdr" ? ["dB SNR", 0] : (UNITS[saved.get("si
 const logo = (t) => (t?.tx?.length > 1 ? `deck-logo?${new URLSearchParams({ pi: t.pi, itu: t.itu, name: t.tx })}` : "");
 const recent = [];
 const past = []; // [time, signal, kHz]
+const rds = listenRds();
+const gauge = (id, share, words) => {
+  $(id).style.setProperty("--v", Math.min(1, Math.max(0, share || 0)).toFixed(2));
+  text($(`${id} dd`), words);
+};
+
+/** Counts the blocks of RDS that arrive whole. The server passes every group on as 16 characters, with ---- for a block with errors. */
+function listenRds() {
+  const FULL = 1187.5 / 26; // Blocks a second, in every country.
+  const SPAN = 5000;
+  let got = [];
+  let since = performance.now();
+  const connect = () => {
+    const ws = new WebSocket(socketUrl("rdsspy"));
+    ws.binaryType = "arraybuffer"; // The groups come as bytes, only a reset comes as text.
+    ws.onmessage = ({ data }) => {
+      if (typeof data === "string") return;
+      for (const group of new TextDecoder().decode(data).match(/^[\dA-F-]{16}$/gim) ?? []) got.push([performance.now(), 4 - group.split("----").length + 1]);
+    };
+    ws.onclose = () => setTimeout(connect, 8000);
+  };
+  connect();
+  return {
+    start() {
+      got = [];
+      since = performance.now();
+    },
+    /** From 0 to 1, or null when it did not listen long enough. */
+    good() {
+      const now = performance.now();
+      const from = Math.max(since, now - SPAN);
+      if (now - from < 1500) return null;
+      got = got.filter(([at]) => at >= from);
+      return Math.min(1, got.reduce((n, [, whole]) => n + whole, 0) / (FULL * ((now - from) / 1000)));
+    },
+  };
+}
 
 function paint() {
   const d = data;
   paintFrequency();
 
   const on = Math.round(d.freq * 1000);
-  if (past.at(-1)?.[2] !== on) recent.length = 0; // The mean of two stations says nothing.
+  if (past.at(-1)?.[2] !== on) {
+    recent.length = 0; // The mean of two stations says nothing.
+    rds.start();
+  }
   recent.push(d.sig);
   if (recent.length > 8) recent.shift();
   past.push([performance.now(), d.sig, on]);
@@ -308,9 +348,13 @@ function paint() {
   text($("#top"), Number.isFinite(top) ? (top + shift).toFixed(1) : "-");
 
   const [, same, next] = String(d.sigRaw ?? "").split(",").map((n) => parseInt(n, 10));
-  const disturbed = [[same, "same channel"], [next, "channel beside"]].filter(([n]) => n >= 0 && n <= 100).map(([n, what]) => `${what} ${n}%`).join(", ");
-  $("#disturbed").hidden = !disturbed;
-  text($("#disturbed"), `Disturbed: ${disturbed}`);
+  for (const [id, n] of [["#same", same], ["#beside", next]]) {
+    $(id).hidden = !(n >= 0 && n <= 100); // Not every tuner measures it.
+    gauge(id, n / 100, `${n}%`);
+  }
+  gauge("#pilot", d.st && !d.stForced ? 1 : 0, d.stForced ? "Mono is on" : d.st ? "Heard" : "Not heard");
+  const good = rds.good();
+  gauge("#rds-good", good ?? 0, good === null ? "Listening" : good ? `${Math.round(good * 100)}%` : "None");
 
   const under = saved.get("psUnderscores") === "true";
   when("ps", [d.ps, d.ps_errors, under], () => {
