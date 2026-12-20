@@ -52,26 +52,29 @@ export const streets = (L) => L.tileLayer("https://tile.openstreetmap.org/{z}/{x
  * value(from, to) gives the height of one reed, from 0 to 1. Both count from 0 at the left to 1 at the right.
  */
 export function reeds(c, w, hi, dpr, lamp, value) {
-  const n = Math.max(1, Math.round(w / (4 * dpr)));
+  const n = Math.max(1, Math.round(w / (7 * dpr)));
   const wide = w / n;
   // One light for all. It is drawn 1 high and stretched to the height of each reed.
   const light = c.createLinearGradient(0, 0, 0, 1);
-  for (const [at, colour] of [[0, `${lamp}00`], [0.1, `${lamp}cc`], [0.16, "#fff8ea"], [0.24, lamp], [1, `${lamp}30`]]) light.addColorStop(at, colour);
+  for (const [at, colour] of [[0, `${lamp}00`], [0.28, `${lamp}90`], [0.6, lamp], [1, `${lamp}b0`]]) light.addColorStop(at, colour);
   for (let i = 0; i < n; i++) {
     const v = Math.min(1, Math.max(0, value(i / n, (i + 1) / n)));
-    // The slit stays visible when it is dark.
-    c.fillStyle = lamp;
-    c.globalAlpha = 0.07;
-    c.fillRect(i * wide, 0, wide - 1.4 * dpr, hi);
     c.fillStyle = light;
-    c.globalAlpha = 0.3 + 0.7 * v;
+    c.globalAlpha = 0.35 + 0.65 * v;
     const high = Math.max(3 * dpr, v * hi);
     c.save();
     c.transform(1, 0, 0, high, i * wide, hi - high);
     c.fillRect(0, 0, wide - 1.4 * dpr, 1);
     c.restore();
   }
-  c.globalAlpha = 1;
+  // The ribs of the glass: each one is dark at its edges and catches some light on the left.
+  for (let i = 0; i < n; i++) {
+    const rib = c.createLinearGradient(i * wide, 0, (i + 1) * wide, 0);
+    for (const [at, colour] of [[0, "#0007"], [0.2, "#0000"], [0.3, "#ffffff0c"], [0.45, "#0000"], [0.75, "#0000"], [1, "#0007"]]) rib.addColorStop(at, colour);
+    c.globalAlpha = 1;
+    c.fillStyle = rib;
+    c.fillRect(i * wide, 0, wide + 0.5, hi);
+  }
 }
 
 let timer;

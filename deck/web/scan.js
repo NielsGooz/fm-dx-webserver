@@ -3,8 +3,8 @@ import { $, reeds, say, text } from "./common.js";
 
 const ago = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
 
-/** view() gives { scale, khz, lamp, unit, shift, name(khz) }, with the scale in MHz. */
-export function createScan({ tune, may, view }) {
+/** shine(levels) gives the stations to the glass, and says whether there is one. view() gives { scale, khz, lamp, unit, shift, name(khz) }, with the scale in MHz. */
+export function createScan({ tune, may, view, shine }) {
   const canvas = $("#plot canvas");
   const tip = $("#scan-tip");
   const button = $("#scan-start");
@@ -139,7 +139,15 @@ export function createScan({ tune, may, view }) {
     const share = (s) => Math.max(0, (s - floor) / (high - floor));
     const y = (s) => hi - Math.max(3 * dpr, share(s) * (hi - room));
     const step = points[1][0] - points[0][0];
-    reeds(c, w, hi, dpr, lamp, (from, to) => {
+    // A station is a lamp, so its light is wider than the station.
+    const N = 1024;
+    const wide = (5 * dpr * N) / w;
+    const levels = new Float32Array(N);
+    for (const [f, s] of points) {
+      const [mid, v] = [(x(f) / w) * N, share(s)];
+      if (v) for (let i = Math.max(0, Math.floor(mid - 3 * wide)); i < Math.min(N, mid + 3 * wide); i++) levels[i] = Math.max(levels[i], v * Math.exp(-(((i - mid) / wide) ** 2)));
+    }
+    if (!shine(levels)) reeds(c, w, hi, dpr, lamp, (from, to) => {
       const [f, t] = [a + from * (b - a), a + to * (b - a)];
       // The strongest in this reed.
       return (share(Math.max(...points.filter((p) => p[0] >= f - step / 2 && p[0] < t + step / 2).map((p) => p[1]))) * (hi - room)) / hi;
@@ -152,7 +160,7 @@ export function createScan({ tune, may, view }) {
     c.textAlign = "center";
     const taken = [];
     const tuned = (p) => Math.abs(p[0] - khz) < 50;
-    for (const p of tops.filter((p) => p[0] >= a && p[0] <= b).sort((p, q) => tuned(q) - tuned(p) || q[1] - p[1])) {
+    for (const p of tops.filter((p) => p[0] >= a && p[0] <= b && (share(p[1]) > 0.22 || tuned(p))).sort((p, q) => tuned(q) - tuned(p) || q[1] - p[1])) {
       const words = name(p[0]);
       const half = c.measureText(words).width / 2 + 5 * dpr;
       const on = tuned(p);

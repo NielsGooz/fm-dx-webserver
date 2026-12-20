@@ -570,6 +570,7 @@ const scan = createScan({
   tune,
   may,
   view: () => ({ scale, khz: khz(), lamp: lampCss, unit: unit()[0], shift: unit()[1], name: spell }),
+  shine: (levels) => !!glass && (glass.band(levels), true),
 });
 /** The name, once every letter came in. 10 means that a letter did not come yet. Until then the name in the list of transmitters. */
 const wholeName = (d) => (d.ps && d.ps !== "?" && !(d.ps_errors ?? "").split(",").includes("10") ? d.ps.trim() : d.txInfo?.tx ?? "");
@@ -639,7 +640,7 @@ function dropCover() {
   $("#cover").removeAttribute("src");
   art();
 }
-const glass = createGlass($("#glass canvas"), (a, b) => sound.glow(a, b));
+const glass = createGlass($("#light"), (a, b) => sound.glow(a, b));
 const needle = { x: 0.5, v: 0, held: null };
 const hand = { pos: 0, v: 0 };
 const colour = [...lampColour];
@@ -663,7 +664,7 @@ function frame(now) {
 
   lit += ((!data || document.body.dataset.lost ? 0.15 : sound.state === "on" ? 1 : 0.62) - lit) * ease;
   for (let i = 0; i < 3; i++) colour[i] += (lampColour[i] - colour[i]) * ease;
-  glass?.draw({ time: calm ? 0 : now / 1000, power: lit, needle: needle.x, onair: 0, lamp: colour });
+  glass?.draw({ time: calm ? 0 : now / 1000, power: lit, needle: needle.x, onair: 0, lamp: colour, split: $("#plot").clientHeight / $("#window").clientHeight });
 
   // The hand of a real movement: quick, with a little overshoot.
   const sig = data?.sig ?? 0;
