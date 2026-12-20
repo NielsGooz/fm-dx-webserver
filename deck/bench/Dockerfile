@@ -15,5 +15,5 @@ COPY deck/bench/fake.mjs deck/bench/fake-net.cjs /bench/
 COPY deck/bench/arecord /usr/local/bin/arecord
 # Git on Windows may change line ends and drops the right to run.
 RUN sed -i 's/\r$//' /usr/local/bin/arecord && chmod +x /usr/local/bin/arecord
-ENV NODE_OPTIONS="--require /bench/fake-net.cjs"
+ENV NODE_OPTIONS="--require /bench/fake-net.cjs" DECK_COVERS="http://127.0.0.1:9000"
 CMD ["sh", "-c", "node /bench/fake.mjs & exec node index.js"]

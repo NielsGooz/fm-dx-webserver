@@ -132,6 +132,12 @@ http.createServer((request, response) => {
   }
   if (request.url === "/logos/HOL/") return response.end('<a href="../">../</a><a href="8201.svg">8201.svg</a>');
   if (request.url === "/logos/HOL/8201.svg") return response.end('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 80" width="120" height="80"><rect width="120" height="80" rx="12" fill="#c81e3c"/><text x="60" y="52" font-family="sans-serif" font-weight="800" font-size="30" fill="#fff" text-anchor="middle">BENCH</text><script>fetch("/ran")</script></svg>');
+  // The shop with the covers. The first answer is another singer with the same song.
+  if (request.url.startsWith("/search?")) {
+    const picture = (name) => `http://127.0.0.1:9000/${name}/100x100bb.png`;
+    return response.end(JSON.stringify({ results: [{ artistName: "Someone Else", trackName: "Made-up Song", artworkUrl100: picture("wrong") }, { artistName: "Bench Band & Friends", trackName: "Made-Up Song (Remastered)", artworkUrl100: picture("right") }] }));
+  }
+  if (request.url === "/right/600x600bb.png") return response.end(Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64"));
   let body = "";
   request.on("data", (d) => (body += d));
   request.on("end", () => {

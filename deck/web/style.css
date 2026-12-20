@@ -117,13 +117,22 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round
 
 /* ------------------------------------------------------------------ the glass */
 .tuner { grid-area: tuner; padding-bottom: 30px; }
-.glass {
+/* One sheet of glass: the dial, and under it the band scan on the same scale. */
+.window {
+  --glass: clamp(300px, 38vh, 390px);
+  --plot: 0px;
   position: relative;
-  height: clamp(300px, 38vh, 390px);
-  overflow: hidden;
   border-radius: 14px;
   background: #0b0c0f;
   box-shadow: 0 0 0 1px oklch(0 0 0 / 0.8), 0 0 0 5px oklch(0.2 0.008 262), 0 0 0 6px oklch(1 0 0 / 0.1), 0 18px 60px -12px color-mix(in oklab, var(--lamp) 26%, transparent);
+  &[data-scan="true"] { --plot: clamp(96px, 14vh, 140px); }
+}
+.glass {
+  position: relative;
+  height: var(--glass);
+  overflow: hidden;
+  border-radius: inherit;
+  [data-scan="true"] > & { border-radius: 14px 14px 0 0; }
   canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
   /* Keeps the words legible over a bright lamp. */
   &::after {
@@ -136,23 +145,31 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round
       radial-gradient(72% 92% at 0% 0%, oklch(0.1 0.01 262 / 0.84), transparent 78%),
       radial-gradient(34% 60% at 100% 0%, oklch(0.1 0.01 262 / 0.7), transparent),
       linear-gradient(transparent 58%, oklch(0.08 0.01 262 / 0.82) 82%);
-    box-shadow: inset 0 2px 14px oklch(0 0 0 / 0.85), inset 0 1px 0 oklch(1 0 0 / 0.12);
+    box-shadow: inset 0 8px 10px -8px oklch(0 0 0 / 0.85), inset 0 1px 0 oklch(1 0 0 / 0.12);
   }
+}
+.plot {
+  position: relative;
+  height: var(--plot);
+  border-radius: 0 0 14px 14px;
+  background: linear-gradient(oklch(0.1 0.01 262), color-mix(in oklab, var(--lamp) 10%, oklch(0.11 0.01 262)));
+  canvas { display: block; width: 100%; height: 100%; border-radius: inherit; cursor: pointer; touch-action: pan-y; }
+  [data-scan="false"] > & { display: none; }
 }
 .readout {
   position: absolute;
   z-index: 2;
   inset: clamp(18px, 2.4vw, 32px) 350px 92px clamp(18px, 2.4vw, 38px);
   container-type: inline-size;
+  display: grid;
+  grid-template: "art station" auto "art name" auto "art text" 1fr / auto minmax(0, 1fr);
   text-shadow: 0 1px 8px oklch(0 0 0 / 0.7);
 
-  .station { display: flex; align-items: center; gap: 6px 14px; min-height: 26px; font-size: 16px; font-weight: 600; white-space: nowrap; > :empty { display: none; } }
-  #logo { position: absolute; right: 0; top: 0; max-width: 150px; height: clamp(58px, 10vh, 92px); object-fit: contain; object-position: right top; filter: drop-shadow(0 0 1px oklch(1 0 0 / 0.55)) drop-shadow(0 2px 10px oklch(0 0 0 / 0.6)); }
-  &:has(#logo:not([hidden])) h1 { margin-right: 170px; }
+  .station { grid-area: station; display: flex; align-items: center; gap: 6px 14px; min-height: 26px; font-size: 16px; font-weight: 600; white-space: nowrap; > :empty { display: none; } }
   #flag { width: 27px; border-radius: 3px; box-shadow: 0 0 0 1px oklch(1 0 0 / 0.2); }
   #pi { text-decoration-color: oklch(1 0 0 / 0.4); text-underline-offset: 4px; }
   #pty { overflow: hidden; text-overflow: ellipsis; font-weight: 480; }
-  h1 { margin: 8px 0 10px -0.04em; line-height: 1; }
+  h1 { grid-area: name; margin: 8px 0 10px -0.04em; line-height: 1; }
   #ps {
     display: block;
     font-size: min(104px, 12.5vh);
@@ -166,7 +183,29 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round
     &:disabled { color: oklch(0.94 0.012 88 / 0.5); font-size: clamp(28px, 6cqi, 46px); line-height: 2; }
   }
   :is(#ps, #rt) i { font-style: normal; }
-  #rt { display: grid; max-width: 72ch; text-align: left; font-size: clamp(15px, 1.35vw, 19px); font-weight: 480; line-height: 1.4; text-shadow: inherit; span:empty { display: none; } }
+  #rt { grid-area: text; align-self: start; display: grid; max-width: 72ch; text-align: left; font-size: clamp(15px, 1.35vw, 19px); font-weight: 480; line-height: 1.4; text-shadow: inherit; span:empty { display: none; } }
+}
+/* The sleeve of the record. The logo is a plate on its own, or a sticker on the cover. */
+.art {
+  grid-area: art;
+  position: relative;
+  width: clamp(92px, 25cqi, min(230px, 38vh - 130px));
+  aspect-ratio: 1;
+  margin: 2px clamp(16px, 3cqi, 28px) 0 4px;
+  border-radius: 8px;
+  box-shadow: 0 0 0 1px oklch(0 0 0 / 0.75), 0 0 0 4px oklch(0.19 0.008 262), 0 0 0 5px oklch(1 0 0 / 0.14), 0 14px 34px oklch(0 0 0 / 0.6);
+  animation: rise 0.35s var(--spring);
+  img { display: block; width: 100%; height: 100%; border-radius: inherit; }
+  #cover { object-fit: cover; }
+  #logo {
+    padding: 14%;
+    object-fit: contain;
+    background: radial-gradient(90% 100% at 50% 104%, oklch(0.36 0.012 262), oklch(0.22 0.01 262));
+    &[data-plate="light"] { background: radial-gradient(96% 100% at 50% 104%, #fff6d8, #f6dfa8 50%, #b98e4c); }
+  }
+  &[data-cover="true"] #logo { position: absolute; right: -10px; bottom: -8px; width: 40%; height: 26%; padding: 4px 7px; border-radius: 6px; box-shadow: 0 0 0 1px oklch(0 0 0 / 0.6), 0 4px 12px oklch(0 0 0 / 0.6); }
+  /* The same shine as on the meter. */
+  &::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: linear-gradient(168deg, oklch(1 0 0 / 0.13) 32%, transparent 32.4%); box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.2); }
 }
 .side {
   position: absolute;
@@ -197,15 +236,14 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round
   button { top: 10px; width: 24px; height: 24px; display: grid; place-items: center; &::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--lamp); } &:hover::before { scale: 1.5; } }
   .af::before { background: oklch(0.94 0.012 88); width: 5px; height: 5px; }
 }
-.needle { position: absolute; z-index: 4; inset: calc(100% - 136px) auto 46px -1px; width: 2px; pointer-events: none; background: linear-gradient(transparent, oklch(0.68 0.25 30) 60%); filter: drop-shadow(0 0 5px oklch(0.65 0.25 30 / 0.9)); }
+/* Behind the numbers, as they are printed on the glass. */
+.needle { position: absolute; z-index: 2; top: calc(var(--glass) - 136px); bottom: 46px; left: -1px; [data-scan="true"]:not([data-own="true"]) > & { bottom: 0; } [data-own="true"] > & { bottom: calc(var(--plot) + 46px); } width: 2px; pointer-events: none; background: linear-gradient(transparent, oklch(0.68 0.25 30) 60%); filter: drop-shadow(0 0 5px oklch(0.65 0.25 30 / 0.9)); }
 
 /* ------------------------------------------------------------------ band scan */
 .scan {
   display: grid;
   gap: 12px;
   padding-top: 18px;
-  .plot { position: relative; height: clamp(84px, 12.5vh, 132px); border-radius: 8px; background: var(--well); box-shadow: var(--sink); canvas { display: block; width: 100%; height: 100%; border-radius: inherit; cursor: pointer; touch-action: pan-y; } }
-  &[data-empty="true"] .plot { display: none; }
   .small { margin-left: 6px; }
 }
 #scan-tip { position: absolute; z-index: 5; bottom: calc(100% + 6px); left: 0; padding: 6px 10px; border-radius: 6px; background: oklch(0.2 0.009 262 / 0.97); box-shadow: 0 6px 20px oklch(0 0 0 / 0.5), inset 0 0 0 1px oklch(1 0 0 / 0.14); font-size: 13.5px; line-height: 1.4; white-space: nowrap; pointer-events: none; }
@@ -228,7 +266,8 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round
   .vu-hand { transform-origin: 150px 190px; transform: rotate(-47deg); path { stroke: #14110b; stroke-width: 2.2; } }
 }
 .reception { display: grid; gap: 12px; min-width: 0; }
-.scope { position: relative; height: 112px; border-radius: 8px; background: var(--well); box-shadow: var(--sink); overflow: hidden; canvas { position: absolute; inset: 0; width: 100%; height: 100%; } }
+/* Paper, as in the meter beside it. */
+.scope { position: relative; height: 112px; margin: 4px; border-radius: 6px; background: linear-gradient(100deg, #d9b878, #f6dfa8 55%, #fbeec6); box-shadow: 0 0 0 1px oklch(0 0 0 / 0.75), 0 0 0 4px oklch(0.19 0.008 262), 0 0 0 5px oklch(1 0 0 / 0.1), inset 0 2px 8px oklch(0.3 0.05 70 / 0.5); transition: filter 0.9s; [data-lost] & { filter: brightness(0.4); } overflow: hidden; canvas { position: absolute; inset: 0; width: 100%; height: 100%; } }
 .figures { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; font-size: 15px; color: var(--ink-2); #signal { color: var(--ink); font-size: 26px; font-weight: 640; letter-spacing: -0.02em; line-height: 1.1; } #top { color: var(--ink); } > #unit ~ span { margin-left: 16px; white-space: nowrap; } }
 .gauges {
   display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px 18px; font-size: 14px;
@@ -349,7 +388,7 @@ label.key { display: inline-flex; align-items: center; cursor: pointer; input { 
   [data-editing="true"] &:not(.empty) { outline: 1.5px dashed oklch(1 0 0 / 0.4); outline-offset: -4px; }
 }
 #slot-form { display: grid; gap: 16px; }
-.screen { position: relative; height: 192px; padding: 14px; border-radius: 8px; background: var(--well); box-shadow: var(--sink); canvas { display: block; width: 100%; height: 100%; } p { position: absolute; inset: 0; display: grid; place-items: center; } .sound:not([data-on="true"]) & canvas { opacity: 0; } .sound[data-on="true"] & p { display: none; } }
+.screen { position: relative; height: 200px; margin: 4px; padding: 14px; border-radius: 8px; background: radial-gradient(90% 120% at 50% 130%, color-mix(in oklab, var(--lamp) 14%, transparent), transparent), #0b0c0f; box-shadow: 0 0 0 1px oklch(0 0 0 / 0.8), 0 0 0 4px oklch(0.19 0.008 262), 0 0 0 5px oklch(1 0 0 / 0.1), inset 0 8px 10px -8px oklch(0 0 0 / 0.85); canvas { display: block; width: 100%; height: 100%; } p { position: absolute; inset: 0; display: grid; place-items: center; } .sound:not([data-on="true"]) & canvas { opacity: 0; } .sound[data-on="true"] & p { display: none; } }
 
 /* ------------------------------------------------------------------ map */
 .sheet.atlas {
@@ -471,14 +510,17 @@ dialog {
   /* Icons only. The names stay for screen readers. */
   .key.icon { position: relative; padding: 0 12px; span { position: absolute; inset: 0; opacity: 0; } #unread { position: absolute; top: -7px; right: -5px; } }
   .tuner { padding-bottom: 22px; }
-  .glass { height: 356px; &::after { background: linear-gradient(oklch(0.09 0.01 262 / 0.8) 55%, oklch(0.09 0.01 262 / 0.3) 72%, oklch(0.08 0.01 262 / 0.8) 84%); } }
+  .window { --glass: 356px; &[data-scan="true"] { --plot: 110px; } }
+  .glass { &::after { background: linear-gradient(oklch(0.09 0.01 262 / 0.8) 55%, oklch(0.09 0.01 262 / 0.3) 72%, oklch(0.08 0.01 262 / 0.8) 84%); } }
   .side { left: 18px; right: 18px; top: 18px; grid-template-columns: auto minmax(0, 1fr); align-items: center; #freq { font-size: 50px; } }
   #slots { gap: 6px; }
   .slot { height: 78px; padding: 6px 3px; font-size: 12.5px; img { height: 26px; } b { font-size: 12.5px; font-stretch: 80%; letter-spacing: -0.01em; } }
-  .scan { .plot { height: 110px; } .key { flex: 1; padding: 0 8px; } .small { margin-left: 0; flex-basis: 100%; } }
+  .scan { .key { flex: 1; padding: 0 8px; } .small { margin-left: 0; flex-basis: 100%; } }
   .sheet.atlas { padding: 16px; #atlas-search { flex: 1; min-width: 0; } #atlas-count { margin-left: 0; } td:nth-child(3), td a:first-child { display: none; } }
   .lamps { gap: 4px; max-width: 190px; justify-self: end; span { padding: 2px 7px 3px; font-size: 12.5px; } }
-  .readout { inset: 88px 18px 84px; .station { flex-wrap: wrap; gap: 0 12px; font-size: 14.5px; } h1 { margin: 2px 0 4px -0.03em !important; } #logo { height: 34px; max-width: 96px; top: -8px; } &:has(#logo:not([hidden])) .station { margin-right: 104px; } #ps { font-size: 58px; &:disabled { font-size: 30px; } } #rt { font-size: 14.5px; max-height: 5.6em; overflow: hidden; } }
+  /* The text runs under the sleeve here, there is no room beside it. */
+  .art { width: 84px; margin: 4px 16px 10px 4px; }
+  .readout { inset: 88px 18px 84px; grid-template: "art station" auto "art name" auto "text text" 1fr / auto minmax(0, 1fr); .station { flex-wrap: wrap; gap: 0 12px; font-size: 14.5px; } h1 { margin: 2px 0 4px -0.03em !important; } #ps { font-size: 58px; &:disabled { font-size: 30px; } } #rt { font-size: 14.5px; max-height: 5.6em; overflow: hidden; } }
   .levels { grid-template-columns: minmax(0, 1fr); padding: 20px 5px 24px; .vu { max-width: 340px; justify-self: center; } }
   .key, select, input:not([type="checkbox"], [type="range"]) { min-height: 44px; }
   /* Below 16px an iPhone zooms in on the field. */

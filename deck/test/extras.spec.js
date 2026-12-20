@@ -25,7 +25,7 @@ test("scans the band, shows the stations and goes to them", async ({ page }) => 
   await expect(page.locator("#scan-when")).toHaveText("3 stations, scanned just now");
   expect((await lines()).filter((l) => l[0] === "S")).toEqual(["Sa87500", "Sb108000", "Sc50", "Sf0", "Sw56000", "S"]);
   // The line is drawn where the dial above has the same frequency.
-  const plot = page.locator("#scan canvas");
+  const plot = page.locator("#plot canvas");
   const box = await plot.boundingBox();
   const dial = await page.locator("#dial").boundingBox();
   expect(Math.abs(box.x - dial.x) + Math.abs(box.width - dial.width)).toBeLessThan(3);
@@ -176,6 +176,31 @@ test("shows the logo, and a script in it cannot run", async ({ page }) => {
   await pause(500);
   expect(ran).toEqual([]);
   for (const bad of ["itu=HOL&pi=../..&name=", "itu=../HOL&pi=8201&name=", "itu=XXX&pi=8201&name=", "itu=HOL&pi=9999&name=", ""]) expect((await page.request.get(`/deck-logo?${bad}`)).status(), bad).toBe(404);
+});
+
+test("shows the cover of the song, with the logo on it", async ({ page }) => {
+  const cover = page.locator("#cover");
+  await expect(page.locator("#logo")).toBeVisible();
+  await expect(cover).toBeHidden();
+  // Both orders occur on the air.
+  for (const text of ["Now on Bench: Bench Band - Made-up Song", "Made-up Song - Bench Band"]) {
+    await tuner({ text });
+    await expect(cover).toBeVisible({ timeout: 15000 });
+    await expect(cover).toHaveAttribute("alt", "Made-Up Song (Remastered), Bench Band & Friends");
+    await expect(page.locator("#logo")).toBeVisible();
+    await tuner({ text: "The news at noon" });
+    await pause(500);
+    await tuner({ text: "The news of today" }); // Both lines have to lose the song.
+    await expect(cover).toBeHidden({ timeout: 20000 });
+  }
+  await tuner({ text: "Unknown Person - Unknown Song" });
+  await pause(6000);
+  await expect(cover).toBeHidden();
+  await tuner({ text: "Bench Band - Made-up Song" });
+  await expect(cover).toBeVisible({ timeout: 15000 });
+  await tuner({ khz: 89100, pi: "8301", text: "Other station" });
+  await expect(page.locator("#art")).toBeHidden(); // At once, not after the next text.
+  expect((await page.request.get("/deck-cover/0123456789abcdef")).status()).toBe(404);
 });
 
 test("the map lists the transmitters, and follows the tuner", async ({ page }) => {

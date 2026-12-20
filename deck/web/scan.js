@@ -1,11 +1,11 @@
 /** The band scan under the glass, on the same scale as the dial above it. */
-import { $, say, text } from "./common.js";
+import { $, reeds, say, text } from "./common.js";
 
 const ago = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
 
 /** view() gives { scale, khz, lamp, unit, shift, name(khz) }, with the scale in MHz. */
 export function createScan({ tune, may, view }) {
-  const canvas = $("#scan canvas");
+  const canvas = $("#plot canvas");
   const tip = $("#scan-tip");
   const button = $("#scan-start");
   let found = null; // { at, points: [[kHz, dBf, "probably this station"]] }
@@ -45,7 +45,7 @@ export function createScan({ tune, may, view }) {
 
   function tell() {
     const seconds = found ? (found.at - Date.now()) / 1000 : 0;
-    $("#scan").dataset.empty = !found;
+    $("#window").dataset.scan = !!found;
     text($("#scan-when"), !found ? "Shows every station in the band. The sound stops for a moment, for everyone who listens." : `${tops.length === 1 ? "1 station" : `${tops.length} stations`}, scanned ${seconds > -60 ? "just now" : seconds > -3600 ? ago.format(Math.round(seconds / 60), "minute") : ago.format(Math.round(seconds / 3600), "hour")}`);
     for (const b of [$("#scan-down"), $("#scan-up")]) b.disabled = !tops.length;
   }
@@ -111,8 +111,10 @@ export function createScan({ tune, may, view }) {
   /** Call once per frame. Draws only when something changed. */
   function draw() {
     if (!found || !canvas.clientWidth) return;
-    const { khz, lamp, shift, name } = view();
+    const { khz, lamp, shift, name, scale } = view();
     const [a, b] = axis();
+    const own = a !== scale[0] * 1000 || b !== scale[1] * 1000; // Then the needle of the dial points at something else.
+    $("#window").dataset.own = own;
     const dpr = Math.min(devicePixelRatio, 2);
     const w = Math.round(canvas.clientWidth * dpr);
     const hi = Math.round(canvas.clientHeight * dpr);
@@ -123,50 +125,44 @@ export function createScan({ tune, may, view }) {
     canvas.height = hi;
     const c = canvas.getContext("2d");
     const points = found.points.filter((p) => p[0] >= a && p[0] <= b);
-    c.font = `${12 * dpr}px Archivo, sans-serif`;
+    c.font = `600 ${13 * dpr}px Archivo, sans-serif`;
     if (points.length < 2) {
       c.fillStyle = "oklch(0.76 0.014 88)";
       c.textAlign = "center";
       return c.fillText("This band is not scanned yet.", w / 2, hi / 2);
     }
-    const low = Math.min(...points.map((p) => p[1])) - 4;
-    const high = Math.max(low + 40, ...points.map((p) => p[1])) + 14; // Room for the names.
+    // Noise is dark, so the stations light up.
+    const floor = points.map((p) => p[1]).sort((p, q) => p - q)[Math.floor(points.length / 2)];
+    const high = Math.max(floor + 25, ...points.map((p) => p[1]));
+    const room = 24 * dpr; // For the names.
     const x = (f) => ((f - a) / (b - a)) * w;
-    const y = (s) => hi - ((s - low) / (high - low)) * hi;
-    for (let v = Math.ceil((low + shift) / 20) * 20; v < high + shift; v += 20) {
-      c.fillStyle = "oklch(1 0 0 / 0.08)";
-      c.fillRect(0, y(v - shift), w, dpr);
-      c.fillStyle = "oklch(0.7 0.014 88)";
-      if (y(v - shift) < hi - 10 * dpr) c.fillText(v, 6 * dpr, y(v - shift) - 4 * dpr);
+    const share = (s) => Math.max(0, (s - floor) / (high - floor));
+    const y = (s) => hi - Math.max(3 * dpr, share(s) * (hi - room));
+    const step = points[1][0] - points[0][0];
+    reeds(c, w, hi, dpr, lamp, (from, to) => {
+      const [f, t] = [a + from * (b - a), a + to * (b - a)];
+      // The strongest in this reed.
+      return (share(Math.max(...points.filter((p) => p[0] >= f - step / 2 && p[0] < t + step / 2).map((p) => p[1]))) * (hi - room)) / hi;
+    });
+    if (own && khz >= a && khz <= b) {
+      c.fillStyle = "oklch(0.68 0.25 30)";
+      c.fillRect(x(khz) - dpr, 0, 2 * dpr, hi);
     }
-    c.beginPath();
-    points.forEach((p, i) => (i ? c.lineTo(x(p[0]), y(p[1])) : c.moveTo(x(p[0]), y(p[1]))));
-    c.strokeStyle = lamp;
-    c.lineWidth = 1.6 * dpr;
-    c.lineJoin = "round";
-    c.stroke();
-    c.lineTo(x(points.at(-1)[0]), hi);
-    c.lineTo(x(points[0][0]), hi);
-    const fill = c.createLinearGradient(0, 0, 0, hi);
-    fill.addColorStop(0, lamp);
-    fill.addColorStop(1, "transparent");
-    c.fillStyle = fill;
-    c.globalAlpha = 0.35;
-    c.fill();
-    c.globalAlpha = 1;
-    c.fillStyle = "oklch(0.68 0.25 30)";
-    if (khz >= a && khz <= b) c.fillRect(x(khz) - dpr, 20 * dpr, 2 * dpr, hi);
     // The frequency above each station, the strongest first, as long as they do not touch.
     c.textAlign = "center";
-    const taken = [[0, 34 * dpr]];
-    for (const p of tops.filter((p) => p[0] >= a && p[0] <= b).sort((p, q) => q[1] - p[1])) {
+    const taken = [];
+    const tuned = (p) => Math.abs(p[0] - khz) < 50;
+    for (const p of tops.filter((p) => p[0] >= a && p[0] <= b).sort((p, q) => tuned(q) - tuned(p) || q[1] - p[1])) {
       const words = name(p[0]);
       const half = c.measureText(words).width / 2 + 5 * dpr;
-      const mid = Math.min(w - half, Math.max(half, x(p[0])));
-      if (taken.some(([from, to]) => mid + half > from && mid - half < to)) continue;
+      const on = tuned(p);
+      // Beside the needle, not under it.
+      const beside = on ? (x(khz) + 2 * half > w ? -half : half) : 0;
+      const mid = Math.min(w - half, Math.max(half, x(p[0]) + beside));
+      if (taken.some(([from, to]) => mid + half > from && mid - half < to) || (!on && Math.abs(mid - x(khz)) < half - 3 * dpr)) continue;
       taken.push([mid - half, mid + half]);
-      c.fillStyle = Math.abs(p[0] - khz) < 50 ? lamp : "oklch(0.88 0.012 88)";
-      c.fillText(words, mid, y(p[1]) - 6 * dpr);
+      c.fillStyle = on ? lamp : "oklch(0.88 0.012 88)";
+      c.fillText(words, mid, Math.max(13 * dpr, y(p[1]) - 5 * dpr));
     }
     if (over) {
       c.fillStyle = "oklch(1 0 0 / 0.5)";

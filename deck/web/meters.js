@@ -1,5 +1,5 @@
 /** Shows the sound that plays: levels, bands, spectrum and wave. With the MetricsMonitor plugin on the server also the pilot, MPX and RDS. */
-import { $, h, saved, socketUrl } from "./common.js";
+import { $, h, reeds, saved, socketUrl } from "./common.js";
 
 const VIEWS = { levels: "Levels", bars: "Bars", led: "LED", spectrum: "Spectrum", wave: "Wave", circle: "Circle", mirror: "Mirror" };
 const LOW = -48; // dB, the left end of the level meters.
@@ -144,8 +144,8 @@ export function createMeters({ sound, lamp }) {
         c.fillRect(x(f), 0, dpr, bottom);
         c.globalAlpha = 1;
       }
-      const n = 160;
-      curve(c, Array.from({ length: n + 1 }, (_, i) => low * (high / low) ** (i / n)).map((f) => [x(f), bottom - sound.band(f, f * 1.03) * bottom]), bottom, dpr);
+      const f = (share) => low * (high / low) ** share;
+      reeds(c, w, bottom, dpr, lamp(), (from, to) => sound.band(f(from), f(to)));
     },
     wave(c, w, hi, dpr) {
       // Starts where the wave goes up, so it stands still.
@@ -201,23 +201,9 @@ export function createMeters({ sound, lamp }) {
       if (!smooth.length) return c.fillText("Waiting for the server", w / 2, hi / 2);
       const db = smooth.map((v) => 20 * Math.log10(Math.max(1e-9, v)));
       const top = Math.max(...db) + 4;
-      curve(c, db.map((v, i) => [(i / (db.length - 1)) * w, Math.min(bottom, ((top - v) / 80) * bottom)]), bottom, dpr);
+      reeds(c, w, bottom, dpr, lamp(), (from, to) => 1 - (top - Math.max(...db.slice(Math.floor(from * db.length), Math.ceil(to * db.length)))) / 80);
     },
   };
-  function curve(c, points, bottom, dpr) {
-    c.beginPath();
-    for (const [x, y] of points) c.lineTo(x, y);
-    c.strokeStyle = c.fillStyle = lamp();
-    c.lineWidth = 2 * dpr;
-    c.lineJoin = "round";
-    c.stroke();
-    c.lineTo(points.at(-1)[0], bottom);
-    c.lineTo(points[0][0], bottom);
-    c.globalAlpha = 0.2;
-    c.fill();
-    c.globalAlpha = 1;
-  }
-
   views();
   return {
     set mpx(value) {

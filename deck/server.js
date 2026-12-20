@@ -11,6 +11,7 @@ const { serverConfig, configExists, configPath } = require('../server/server_con
 const { parseAudioDevice } = require('../server/stream/parser');
 const { allPluginConfigs } = require('../server/plugins');
 const { version } = require('../package.json');
+const covers = require('./covers');
 const scan = require('./scan');
 const stations = require('./stations');
 
@@ -112,6 +113,17 @@ router.get('/deck-logo', async (req, res) => {
   if (!found) return res.set('Cache-Control', 'max-age=3600').status(404).end();
   // An SVG can hold a script. As a picture it never runs, and this stops it when someone opens the address itself.
   res.set({ 'Content-Type': found.type, 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox", 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'max-age=604800' }).send(found.body);
+});
+
+/** The song that is on, when the shop knows it. Reads the text of the tuner itself, so nobody can search through this server. */
+router.get('/deck-track', async (req, res) => {
+  const song = await covers.now(dataHandler.dataToSend).catch(() => null);
+  res.set('Cache-Control', 'no-store').json(song);
+});
+router.get('/deck-cover/:id', (req, res) => {
+  const found = covers.picture(req.params.id);
+  if (!found) return res.status(404).end();
+  res.set({ 'Content-Type': found.type, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'max-age=604800, immutable' }).send(found.body);
 });
 
 /** What the setup page shows besides the settings. Open to all until there is a first setup, as `/getData` is. */

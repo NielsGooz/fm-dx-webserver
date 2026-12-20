@@ -25,6 +25,7 @@ Choices that visitors saved in the original, such as theme and signal unit, also
 | Band scan under the dial. Click a station to tune | Spectrum Graph | AmateurAudioDude |
 | Presets: four banks of ten, with name, logo and antenna | Preset Buttons | AmateurAudioDude |
 | Logo of the station | Station Logo | Highpoint |
+| Cover of the song, with the logo on it | - | - |
 | Map and list of transmitters | Livemap | Highpoint |
 | Levels, spectrum, wave, pilot, RDS, and how much other stations disturb | MetricsMonitor | Highpoint |
 | Seven ways to show the sound | VisualEQ | Overland-DX |
@@ -32,6 +33,8 @@ Choices that visitors saved in the original, such as theme and signal unit, also
 The code is new. Deck reads the presets and the preset files of Preset Buttons. Those plugins do not have to be installed, with one exception: the levels of the pilot, RDS and MPX in kHz come from the server part of MetricsMonitor. Deck shows them when that is installed and switched on. That takes a tuner that passes on the whole FM signal, at 192 kHz.
 
 Every tuner gives the rest. Pilot says whether the tuner hears the stereo tone. RDS says how much of the station data arrives without errors.
+
+The cover comes from the iTunes shop of Apple. The server reads artist and title from the radio text, asks the shop, and keeps the picture in memory. Only artist and title go out, and visitors get the picture from this server. Start the server with `DECK_COVERS=` (empty) to switch it off. Many stations send no song in their text. Then the logo has the place alone.
 
 Left out: the scan that repeats itself, the scan at start-up, turning an antenna rotor from the map, and searching for logos with a search engine.
 

@@ -37,11 +37,12 @@
       </header>
 
       <section class="tuner" aria-label="Tuner">
+        <div class="window" id="window">
         <div class="glass" id="glass">
           <canvas aria-hidden="true"></canvas>
           <div class="readout">
+            <div class="art" id="art" hidden><img id="cover" alt="" hidden /><img id="logo" alt="" hidden /></div>
             <p class="station"><img id="flag" alt="" hidden /><span id="country"></span><a id="pi" target="_blank" rel="noopener"></a><span id="pty"></span></p>
-            <img id="logo" alt="" hidden />
             <h1><button id="ps" title="Copy station and frequency"></button></h1>
             <button id="rt" title="Copy radio text"><span id="rt0"></span><span id="rt1"></span></button>
           </div>
@@ -52,10 +53,11 @@
             </div>
           </div>
           <div class="dial" id="dial"><div id="marks"></div></div>
-          <div class="needle" id="needle" aria-hidden="true"></div>
+        </div>
+        <div class="plot" id="plot"><canvas role="img" aria-label="Signal of every frequency in the band"></canvas><p id="scan-tip" hidden></p></div>
+        <div class="needle" id="needle" aria-hidden="true"></div>
         </div>
         <div class="scan" id="scan" role="group" aria-label="Band scan">
-          <div class="plot"><canvas role="img" aria-label="Signal of every frequency in the band"></canvas><p id="scan-tip" hidden></p></div>
           <div class="keys">
             <button class="key" id="scan-start">Scan the band</button>
             <button class="key" id="scan-down">Previous station</button>

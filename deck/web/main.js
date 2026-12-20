@@ -411,9 +411,11 @@ function paint() {
     const list = d.af.filter((f) => f !== on).sort((a, b) => a - b);
     $("#af").replaceChildren(...(list.length ? list.map((f) => h("button", { class: "key", onclick: () => tune(f, true) }, (f / 1000).toFixed(1))) : [h("p", { class: "small" }, "This station names no other frequencies.")]));
   });
+  when("station", d.freq, dropCover);
+  when("song", [d.freq, d.rt0, d.rt1], findCover);
   when("logo", logo(d.txInfo), () => {
     $("#logo").hidden = true; // Shows itself when it is there.
-    fitName();
+    art();
     $("#logo").removeAttribute("src");
     if (logo(d.txInfo)) $("#logo").src = logo(d.txInfo);
   });
@@ -477,6 +479,7 @@ function paintMeter() {
 }
 
 let view = [20, 60];
+/** A strip of paper that runs past a pen, as in a recorder. The same paper and ink as the meter beside it. */
 function drawHistory(now) {
   const el = $("#history");
   const c = el.getContext("2d");
@@ -484,41 +487,58 @@ function drawHistory(now) {
   const dpr = w / Math.max(1, el.clientWidth);
   c.clearRect(0, 0, w, hi);
   if (past.length < 2) return;
-  let low = Infinity;
-  let high = -Infinity;
-  for (const p of past) {
-    low = Math.min(low, p[1]);
-    high = Math.max(high, p[1]);
-  }
+  const levels = past.map((p) => p[1]);
+  const [low, high] = [Math.min(...levels), Math.max(...levels)];
   const half = Math.max(12, (high - low) / 2 + 4);
   view = [view[0] + ((low + high) / 2 - half - view[0]) * 0.12, view[1] + ((low + high) / 2 + half - view[1]) * 0.12];
-  const right = w - 38 * dpr;
+  const right = w - 40 * dpr;
   const x = (t) => right - ((now - t) / 60000) * right;
   const y = (s) => hi - ((s - view[0]) / (view[1] - view[0])) * hi;
   const shift = unit()[1];
-  c.font = `${12 * dpr}px Archivo, sans-serif`;
+  const ink = "#2b2214";
+  c.font = `640 ${13 * dpr}px Archivo, sans-serif`;
   c.textBaseline = "middle";
-  for (let v = Math.ceil((view[0] + shift) / 10) * 10; v < view[1] + shift; v += 10) {
-    const at = y(v - shift);
-    c.fillStyle = "oklch(1 0 0 / 0.1)";
-    c.fillRect(0, at, right, dpr);
-    c.fillStyle = "oklch(0.76 0.014 88)";
-    if (at > 8 * dpr && at < hi - 8 * dpr) c.fillText(v, right + 8 * dpr, at);
+  c.fillStyle = ink;
+  // The print on the paper: a line for every 5 seconds, which moves along, and one for every 10 dB.
+  for (let t = Math.floor(now / 5000) * 5000; x(t) > 0; t -= 5000) {
+    c.globalAlpha = t % 30000 ? 0.1 : 0.26;
+    c.fillRect(x(t), 0, dpr, hi);
   }
-  // A line where someone tuned.
-  c.fillStyle = "oklch(0.65 0.22 30 / 0.7)";
-  for (let i = 1; i < past.length; i++) if (past[i][2] !== past[i - 1][2]) c.fillRect(x(past[i][0]), 0, dpr, hi);
-  c.beginPath();
-  past.forEach(([t, s], i) => (i ? c.lineTo(x(t), y(s)) : c.moveTo(x(t), y(s))));
-  c.strokeStyle = c.fillStyle = lampCss;
-  c.lineWidth = 2 * dpr;
-  c.lineJoin = "round";
-  c.stroke();
-  c.lineTo(x(past.at(-1)[0]), hi);
-  c.lineTo(x(past[0][0]), hi);
-  c.globalAlpha = 0.13;
-  c.fill();
+  const step = view[1] - view[0] > 45 ? 20 : 10;
+  for (let v = Math.ceil((view[0] + shift) / step) * step; v < view[1] + shift; v += step) {
+    const at = y(v - shift);
+    c.globalAlpha = 0.2;
+    c.fillRect(0, at, right, dpr);
+    c.globalAlpha = 1;
+    if (at > 9 * dpr && at < hi - 9 * dpr) c.fillText(v, right + 13 * dpr, at);
+  }
+  // Where someone tuned, the paper says to what. The pen starts again there.
+  c.font = `600 ${11.5 * dpr}px Archivo, sans-serif`;
+  for (let i = past.length - 1, end = right; i > 0; i--) {
+    if (past[i][2] === past[i - 1][2]) continue;
+    const at = x(past[i][0]);
+    c.globalAlpha = 0.5;
+    for (let d = 0; d < hi; d += 6 * dpr) c.fillRect(at, d, dpr, 3 * dpr);
+    const words = spell(past[i][2]);
+    c.globalAlpha = 0.85;
+    if (at + c.measureText(words).width + 8 * dpr < end) c.fillText(words, at + 5 * dpr, 10 * dpr);
+    end = at;
+  }
   c.globalAlpha = 1;
+  c.beginPath();
+  past.forEach(([t, s, f], i) => (i && f === past[i - 1][2] ? c.lineTo(x(t), y(s)) : c.moveTo(x(t), y(s))));
+  c.strokeStyle = "#b3200f";
+  c.lineWidth = 2 * dpr;
+  c.lineJoin = c.lineCap = "round";
+  c.stroke();
+  // The pen.
+  const tip = y(past.at(-1)[1]);
+  c.fillStyle = "#17150f";
+  c.beginPath();
+  c.moveTo(right - 2 * dpr, tip);
+  c.lineTo(right + 9 * dpr, tip - 4 * dpr);
+  c.lineTo(right + 9 * dpr, tip + 4 * dpr);
+  c.fill();
 }
 
 // ---------------------------------------------------------------- look
@@ -563,10 +583,61 @@ const presets = createPresets({
 });
 const atlas = createMap({ now: () => ({ khz: khz(), here: (info.place ?? []).map(parseFloat), id: data?.txInfo?.id }), tune, far, name: spell });
 const meters = createMeters({ sound, lamp: () => lampCss });
-$("#logo").onload = () => {
-  $("#logo").hidden = false;
-  fitName(); // There is less room for the name now.
+/** The sleeve next to the name: the cover of the song, with the logo as a sticker on it. Without a cover the logo has it alone. */
+function art() {
+  const [cover, badge] = [!$("#cover").hidden, !$("#logo").hidden];
+  $("#art").hidden = !cover && !badge;
+  $("#art").dataset.cover = cover;
+  fitName(); // The name has less or more room now.
+}
+$("#logo").onload = ({ target }) => {
+  target.hidden = false;
+  target.dataset.plate = plateFor(target);
+  art();
 };
+$("#cover").onload = () => {
+  $("#cover").hidden = false;
+  art();
+};
+/** Dark letters need a light plate, and light letters a dark one. */
+function plateFor(img) {
+  try {
+    const c = new OffscreenCanvas(48, 48).getContext("2d");
+    c.drawImage(img, 0, 0, 48, 48);
+    const { data } = c.getImageData(0, 0, 48, 48);
+    let [light, dark] = [0, 0];
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i + 3] < 128) continue;
+      const l = (data[i] * 0.3 + data[i + 1] * 0.59 + data[i + 2] * 0.11) / 255;
+      if (l > 0.75) light++;
+      else if (l < 0.35) dark++;
+    }
+    return dark > light ? "light" : "dark";
+  } catch {
+    return "light"; // An old browser. Most logos are made for paper.
+  }
+}
+let askCover;
+/** The text comes in pieces, so the page asks when it stands still. */
+function findCover() {
+  clearTimeout(askCover);
+  askCover = setTimeout(async () => {
+    const heard = [data.freq, data.rt0, data.rt1].join();
+    const song = await fetch("deck-track").then((r) => (r.ok ? r.json() : null), () => null);
+    if (heard !== [data.freq, data.rt0, data.rt1].join()) return; // Too late, the next question is on its way.
+    const at = song?.cover ? `deck-cover/${song.cover}` : "";
+    if (at === ($("#cover").getAttribute("src") ?? "")) return;
+    dropCover();
+    if (!at) return;
+    $("#cover").alt = $("#cover").title = `${song.title}, ${song.artist}`;
+    $("#cover").src = at;
+  }, 2500);
+}
+function dropCover() {
+  $("#cover").hidden = true;
+  $("#cover").removeAttribute("src");
+  art();
+}
 const glass = createGlass($("#glass canvas"), (a, b) => sound.glow(a, b));
 const needle = { x: 0.5, v: 0, held: null };
 const hand = { pos: 0, v: 0 };

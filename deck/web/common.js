@@ -47,6 +47,33 @@ export async function leaflet() {
 }
 export const streets = (L) => L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' });
 
+/**
+ * Light behind reeded glass: the look of every graph that has a frequency from left to right.
+ * value(from, to) gives the height of one reed, from 0 to 1. Both count from 0 at the left to 1 at the right.
+ */
+export function reeds(c, w, hi, dpr, lamp, value) {
+  const n = Math.max(1, Math.round(w / (4 * dpr)));
+  const wide = w / n;
+  // One light for all. It is drawn 1 high and stretched to the height of each reed.
+  const light = c.createLinearGradient(0, 0, 0, 1);
+  for (const [at, colour] of [[0, `${lamp}00`], [0.1, `${lamp}cc`], [0.16, "#fff8ea"], [0.24, lamp], [1, `${lamp}30`]]) light.addColorStop(at, colour);
+  for (let i = 0; i < n; i++) {
+    const v = Math.min(1, Math.max(0, value(i / n, (i + 1) / n)));
+    // The slit stays visible when it is dark.
+    c.fillStyle = lamp;
+    c.globalAlpha = 0.07;
+    c.fillRect(i * wide, 0, wide - 1.4 * dpr, hi);
+    c.fillStyle = light;
+    c.globalAlpha = 0.3 + 0.7 * v;
+    const high = Math.max(3 * dpr, v * hi);
+    c.save();
+    c.transform(1, 0, 0, high, i * wide, hi - high);
+    c.fillRect(0, 0, wide - 1.4 * dpr, 1);
+    c.restore();
+  }
+  c.globalAlpha = 1;
+}
+
 let timer;
 /** One message at a time, read out by screen readers. */
 export function say(message, bad = false) {
