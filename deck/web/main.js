@@ -103,6 +103,7 @@ function connect() {
   socket = new WebSocket(socketUrl("text"));
   socket.onopen = () => {
     wait = 500;
+    clearTimeout(quiet); // The timer of the lost connection would close this one too.
     quiet = setTimeout(lost, 5000);
   };
   socket.onmessage = (e) => {

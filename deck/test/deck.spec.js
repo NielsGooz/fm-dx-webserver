@@ -213,6 +213,21 @@ test("a connection that died in silence is made again", async ({ page }) => {
   await expect(page.locator("body")).not.toHaveAttribute("data-lost");
 });
 
+test("one short drop stays one drop", async ({ page }) => {
+  const made = [];
+  await page.routeWebSocket(/\/text$/, (ws) => {
+    made.push(ws);
+    ws.connectToServer();
+  });
+  await page.reload();
+  await expect.poll(() => made.length).toBe(1);
+  await expect(page.locator("#freq")).toHaveText("98.5");
+  await made[0].close();
+  await expect.poll(() => made.length).toBe(2);
+  await pause(20000); // A dead connection is replaced after 15 and 20 seconds. This one is alive.
+  expect(made.length).toBe(2);
+});
+
 test("remembers what you choose", async ({ page }) => {
   await page.locator("#settings-open").click();
   await page.locator("#units").selectOption("dbuv");
