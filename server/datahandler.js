@@ -116,7 +116,7 @@ function handleData(wss, receivedData, rdsWss) {
 
         rdsReset();
         if((modifiedData / 1000).toFixed(3) == dataToSend.freq) {
-          return; // Prevent tune spamming using scrollwheel
+          break; // Prevent tune spamming using scrollwheel. The lines after this one still count.
         }
 
         parsedValue = parseFloat(modifiedData);

@@ -102,7 +102,7 @@ const PANELS = {
     }),
   ]],
   start: ["Start and stop", () => [
-    group({ title: "When the server starts", fields: [["audio.startupVolume", "Volume of the tuner", { type: "range" }], ...FILTERS("Startup", onOff), ["stereoStartup", "Sound", { options: () => list("Stereo", "Mono") }], ["antennaStartup", "Antenna", { options: () => list(...antennaNames()) }]] }),
+    group({ title: "When the server starts", fields: [["rememberTuner", "Go on where it was", { type: "toggle", wide: true, hint: "Back to the last station, antenna, bandwidth, filters and mono, also when the tuner itself was off. What you choose below then counts only the first time, except the volume." }], ["audio.startupVolume", "Volume of the tuner", { type: "range" }], ...FILTERS("Startup", onOff), ["stereoStartup", "Sound", { options: () => list("Stereo", "Mono") }], ["antennaStartup", "Antenna", { options: () => list(...antennaNames()) }]] }),
     group({
       title: "When the last listener leaves",
       fields: [

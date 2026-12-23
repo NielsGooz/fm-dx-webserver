@@ -27,6 +27,7 @@ const fmdxList = require('./fmdx_list');
 const { logDebug, logError, logInfo, logWarn, logChat } = require('./console');
 const storage = require('./storage');
 const { serverConfig, configExists, configSave } = require('./server_config');
+const tunerMemory = require('./tuner_memory');
 const pluginsApi = require('./plugins_api');
 const pjson = require('../package.json');
 
@@ -170,9 +171,14 @@ if (serverConfig.xdrd.wirelessConnection === false) {
     setTimeout(() => {
       serialport.write('Q0\n');
       serialport.write('M0\n');
-      serialport.write(`Z${serverConfig.antennaStartup}\n`); // Antenna on startup
+      const last = tunerMemory.recall();
+      serialport.write(`Z${last ? last.ant : serverConfig.antennaStartup}\n`); // Antenna on startup
 
-      if (serverConfig.defaultFreq && serverConfig.enableDefaultFreq === true) {
+      if (last) {
+        serialport.write(`T${last.khz}\n`);
+        dataHandler.initialData.freq = (last.khz / 1000).toFixed(3);
+        dataHandler.dataToSend.freq = (last.khz / 1000).toFixed(3);
+      } else if (serverConfig.defaultFreq && serverConfig.enableDefaultFreq === true) {
         serialport.write('T' + Math.round(serverConfig.defaultFreq * 1000) + '\n');
         dataHandler.initialData.freq = Number(serverConfig.defaultFreq).toFixed(3);
         dataHandler.dataToSend.freq = Number(serverConfig.defaultFreq).toFixed(3);
@@ -203,6 +209,8 @@ if (serverConfig.xdrd.wirelessConnection === false) {
       if (serverConfig.stereoStartup === "1") {
         serialport.write("B1\n"); // Mono
       }
+      if (last) tunerMemory.orders(last).forEach((order) => serialport.write(order + '\n'));
+      tunerMemory.watch();
       serverConfig.audio.startupVolume 
         ? serialport.write('Y' + (serverConfig.audio.startupVolume * 100).toFixed(0) + '\n') 
         : serialport.write('Y100\n');
@@ -219,6 +227,7 @@ if (serverConfig.xdrd.wirelessConnection === false) {
 
   // Handle port closure
   serialport.on('close', () => {
+  tunerMemory.pause();
   pluginsApi.setOutput(null);
     logWarn('Disconnected from ' + serverConfig.xdrd.comPort + '. Attempting to reconnect.');
     setTimeout(() => {
@@ -281,6 +290,7 @@ client.on('data', (data) => {
       } else if (line.startsWith('OK')) {
         authFlags.authMsg = true;
         logInfo('Authentication with xdrd successful.');
+        tunerMemory.watch();
       } else if (line.startsWith('G')) {
         const value = line.substring(1);
         dataHandler.initialData.eq = value.charAt(0);
@@ -295,9 +305,13 @@ client.on('data', (data) => {
 
       if (authFlags.authMsg === true && authFlags.firstClient === true) {
         client.write('x\n');
-        client.write(serverConfig.defaultFreq && serverConfig.enableDefaultFreq === true ? 'T' + Math.round(serverConfig.defaultFreq * 1000) + '\n' : 'T87500\n');
-        dataHandler.initialData.freq = serverConfig.defaultFreq && serverConfig.enableDefaultFreq === true ? Number(serverConfig.defaultFreq).toFixed(3) : (87.5).toFixed(3);
-        dataHandler.dataToSend.freq = serverConfig.defaultFreq && serverConfig.enableDefaultFreq === true ? Number(serverConfig.defaultFreq).toFixed(3) : (87.5).toFixed(3);
+        const last = tunerMemory.recall();
+        if (last) client.write(`Z${last.ant}\n`);
+        const startFreq = last ? last.khz / 1000 : serverConfig.defaultFreq && serverConfig.enableDefaultFreq === true ? Number(serverConfig.defaultFreq) : 87.5;
+        client.write('T' + Math.round(startFreq * 1000) + '\n');
+        dataHandler.initialData.freq = startFreq.toFixed(3);
+        dataHandler.dataToSend.freq = startFreq.toFixed(3);
+        if (last) tunerMemory.orders(last).forEach((order) => client.write(order + '\n'));
         if (serverConfig.device === 'si47xx') {
           client.write('A0\n');
         }
@@ -310,6 +324,7 @@ client.on('data', (data) => {
 });
 
 client.on('close', () => {
+  tunerMemory.pause();
   pluginsApi.setOutput(null);
   if(serverConfig.autoShutdown === false) {
     logWarn('Disconnected from xdrd. Attempting to reconnect.');

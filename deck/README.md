@@ -79,7 +79,9 @@ Deck has its own player (`web/sound.js`). It measures how late the sound arrives
 Everything new is in this folder. Outside it, since 2026-12-16:
 
 - `server/index.js`: one line that puts these pages in front of the original ones, and the address of the levels, `/deck-mpx`.
-- `server/server_config.js`: the two settings of `mpx`.
+- `server/server_config.js`: the two settings of `mpx`, and `rememberTuner`.
+- `server/datahandler.js`: when the tuner confirms the frequency that it already has, the other lines of that message are read too.
+- `server/tuner_memory.js`: remembers the last station, antenna, bandwidth, filters and mono in `config.tuner.json`, so the tuner goes on there after a restart or a power cut. This works for both pages. **Go on where it was** in the setup turns it off, and then the start settings and the default frequency count, as in the original.
 - `README.md`: a notice at the top.
 - `package.json` and `package-lock.json`: the licence field says GPL-3.0, as `LICENSE` does. It said ISC.
 - `web/js/libs/luxon.LICENSE.txt`: the licence text of Luxon, which was missing.

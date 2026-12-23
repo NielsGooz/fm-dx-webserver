@@ -1,7 +1,7 @@
 // The setup pages. Every setting has to reach the saved file, and nothing else may change with it.
 import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
-import { pause, START, tuner } from "./help.js";
+import { forget, pause, START, tuner } from "./help.js";
 
 const NEW = "http://localhost:18081";
 const PATHS = [...new Set(readFileSync(`${__dirname}/../web/setup.js`, "utf8").matchAll(/\["((?:webserver|xdrd|audio|mpx|identification|password|antennas|extras|tunnel)\.[\w.]+|[a-z]\w+)", "/g).map((m) => m[1]))];
@@ -185,6 +185,42 @@ test("a limit and a new name arrive on the page after a restart", async ({ page,
   await expect.poll(() => guest.request.get("/ping").then(() => "up", () => "down"), { timeout: 20_000, intervals: [50] }).toBe("down");
   await expect.poll(() => guest.request.get("/deck-info").then((r) => r.json(), () => ({})).then((i) => i.limit), { timeout: 40_000 }).toBe(null);
   await expect.poll(async () => (await tuner()).connected, { timeout: 20_000 }).toBe(true);
+});
+
+test("goes on where it was after a restart, when the owner wants that", async ({ page }) => {
+  test.setTimeout(90_000);
+  await signIn(page);
+  const first = await saved(page);
+  expect(first.rememberTuner).toBe(true);
+  const restart = async () => {
+    await forget();
+    await page.request.post("/restart");
+    await expect.poll(async () => (await tuner()).commands.some((c) => c.line[0] === "Y"), { timeout: 30_000 }).toBe(true); // The last order of a start.
+    return (await tuner()).commands.map((c) => c.line);
+  };
+  await page.goto("/");
+  await expect(page.locator("#freq")).not.toBeEmpty();
+  await page.locator("#want").fill("94.3");
+  await page.locator("#want").press("Enter");
+  await expect(page.locator("#freq")).toHaveText("94.3");
+  await page.locator("#ant").selectOption({ label: "Attic" });
+  await page.locator("#bw").selectOption({ label: "97 kHz" });
+  // An earlier run can have left them on, because the server remembers.
+  for (const id of ["#eq", "#ims", "#mono"]) {
+    if ((await page.locator(id).getAttribute("aria-pressed")) !== "true") await page.locator(id).click();
+    await expect(page.locator(id)).toHaveAttribute("aria-pressed", "true");
+  }
+  await pause(4000); // The server does not trust what it hears in the first three seconds.
+  expect(await restart()).toEqual(expect.arrayContaining(["T94300", "Z1", "W97000", "G11", "B1"]));
+  await signIn(page);
+  await page.request.post("/saveData", { data: { rememberTuner: false } });
+  const plain = await restart();
+  expect(plain).toContain("T87500");
+  expect(plain).not.toContain("T94300");
+  // As it was, for the next test.
+  await signIn(page);
+  await page.request.post("/saveData", { data: first });
+  await tuner(START);
 });
 
 test("fits on a phone", async ({ page }) => {

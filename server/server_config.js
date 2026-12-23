@@ -117,6 +117,7 @@ let serverConfig = {
   publicTuner: true,
   lockToAdmin: false,
   autoShutdown: false,
+  rememberTuner: true,
   enableDefaultFreq: false,
   defaultFreq: "87.5",
   bwSwitch: false,
