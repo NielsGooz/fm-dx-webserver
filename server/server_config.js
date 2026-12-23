@@ -51,6 +51,10 @@ let serverConfig = {
     ffmpeg: false,
     samplerateOffset: "0"
   },
+  mpx: {
+    device: "", // Sound card that gets the whole FM signal. Empty is off.
+    fullScale: 300 // kHz at the loudest level of that card
+  },
   identification: {
     token: null,
     tunerName: "",

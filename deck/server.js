@@ -12,6 +12,7 @@ const { parseAudioDevice } = require('../server/stream/parser');
 const { allPluginConfigs } = require('../server/plugins');
 const { version } = require('../package.json');
 const covers = require('./covers');
+const mpx = require('./mpx');
 const scan = require('./scan');
 const stations = require('./stations');
 
@@ -42,12 +43,13 @@ router.use((req, res, next) => {
   next();
 });
 
-/** Whether the server part of the MetricsMonitor plugin measures the pilot, MPX and RDS, and how often per second it samples. */
-function mpx() {
+/** The same from the MetricsMonitor plugin, for who has it: it can switch some tuners between sound and MPX, and `mpx.js` cannot. */
+function pluginMpx() {
   if (!(serverConfig.plugins || []).some((p) => /metricsmonitor/i.test(p))) return null;
   try {
-    const { MPXmode, sampleRate } = JSON.parse(fs.readFileSync(path.join(__dirname, '../plugins_configs/metricsmonitor.json'), 'utf8'));
-    return MPXmode === 'off' ? null : { rate: Number(sampleRate) || 48000 };
+    const { MPXmode, MPXInputCard, sampleRate } = JSON.parse(fs.readFileSync(path.join(__dirname, '../plugins_configs/metricsmonitor.json'), 'utf8'));
+    // Off is about switching the tuner. With a card of its own the plugin measures all the same.
+    return MPXmode === 'off' && !MPXInputCard ? null : { rate: Number(sampleRate) || 48000, at: 'data_plugins/metricsmonitor' };
   } catch {
     return null;
   }
@@ -76,7 +78,7 @@ router.get('/deck-info', (req, res) => {
     chat: !!web.chatEnabled,
     fmlist: !!extras.fmlistIntegration && (!extras.fmlistAdminOnly || !!req.session.isTuneAuthenticated),
     plugins: (serverConfig.plugins || []).length,
-    mpx: mpx(),
+    mpx: mpx.info() ?? pluginMpx(),
     masts: stations.known(),
     scanned: scan.last()?.at ?? null,
     admin: !!req.session.isAdminAuthenticated,

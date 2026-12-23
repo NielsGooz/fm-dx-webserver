@@ -27,10 +27,20 @@ Choices that visitors saved in the original, such as theme and signal unit, also
 | Logo of the station | Station Logo | Highpoint |
 | Cover of the song, with the logo on it | - | - |
 | Map and list of transmitters | Livemap | Highpoint |
-| Levels, spectrum, wave, pilot, RDS, and how much other stations disturb | MetricsMonitor | Highpoint |
+| Meters for left, right, signal, pilot, MPX and RDS, the spectrum of the MPX, and how much other stations disturb | MetricsMonitor | Highpoint |
 | Seven ways to show the sound | VisualEQ | Overland-DX |
 
-The code is new. Deck reads the presets and the preset files of Preset Buttons. Those plugins do not have to be installed, with one exception: the levels of the pilot, RDS and MPX in kHz come from the server part of MetricsMonitor. Deck shows them when that is installed and switched on. That takes a tuner that passes on the whole FM signal, at 192 kHz.
+The code is new. Deck reads the presets and the preset files of Preset Buttons. Those plugins do not have to be installed.
+
+### The levels of the pilot, MPX and RDS
+
+These need a tuner that passes on the whole FM signal (MPX), and a sound card that takes it at 192 kHz. Choose that input in the setup, under **Sound**. `mpx.js` then measures the levels in kHz, only while someone looks. It reads the card with FFmpeg on Windows, `arecord` on Linux and `sox` on a Mac. The first two are there already for the sound.
+
+How loud the signal is differs per tuner and card, so set **Loudest level of that input** once. Tune to a strong station in stereo: its pilot is mostly 6.8 kHz. One number is enough, because all three levels grow with it. Who comes from MetricsMonitor can start with three times its `MeterMPXScale`.
+
+- The meters are light where a station should be: 6 to 7.5 kHz for the pilot, 60 to 75 for the MPX, 2 to 4 for RDS. Above that they are red.
+- The level of RDS is worked out from its mean power, so noise counts too on a weak station.
+- The input has to be another one than that of the sound. MetricsMonitor can switch some tuners between sound and MPX on one input, and Deck cannot. When that plugin is on and no input is chosen here, Deck shows what the plugin measures.
 
 Every tuner gives the rest. Pilot says whether the tuner hears the stereo tone. RDS says how much of the station data arrives without errors.
 
@@ -62,14 +72,15 @@ Deck has its own player (`web/sound.js`). It measures how late the sound arrives
 
 Everything new is in this folder. Outside it, since 2026-12-16:
 
-- `server/index.js`: one line that puts these pages in front of the original ones.
+- `server/index.js`: one line that puts these pages in front of the original ones, and the address of the levels, `/deck-mpx`.
+- `server/server_config.js`: the two settings of `mpx`.
 - `README.md`: a notice at the top.
 - `package.json` and `package-lock.json`: the licence field says GPL-3.0, as `LICENSE` does. It said ISC.
 - `web/js/libs/luxon.LICENSE.txt`: the licence text of Luxon, which was missing.
 
 ## Test bench
 
-`bench` runs the server without hardware: a fake `xdrd` and a fake `arecord` give a known station, signal and tone.
+`bench` runs the server without hardware: a fake `xdrd` and a fake `arecord` give a known station, signal, tone and MPX.
 It needs Docker, Node.js 24 and Microsoft Edge.
 
 ```sh

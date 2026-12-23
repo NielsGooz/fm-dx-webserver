@@ -421,7 +421,7 @@ label.key { display: inline-flex; align-items: center; cursor: pointer; input { 
   [data-editing="true"] &:not(.empty) { outline: 1.5px dashed oklch(1 0 0 / 0.4); outline-offset: -4px; }
 }
 #slot-form { display: grid; gap: 16px; }
-.screen { position: relative; height: 200px; margin: 4px; padding: 14px; border-radius: 8px; background: radial-gradient(90% 120% at 50% 130%, color-mix(in oklab, var(--lamp) 14%, transparent), transparent), #0b0c0f; box-shadow: 0 0 0 1px oklch(0 0 0 / 0.8), 0 0 0 4px oklch(0.19 0.008 262), 0 0 0 5px oklch(1 0 0 / 0.1), inset 0 8px 10px -8px oklch(0 0 0 / 0.85); canvas { display: block; width: 100%; height: 100%; } p { position: absolute; inset: 0; display: grid; place-items: center; } .sound:not([data-on="true"]) & canvas { opacity: 0; } .sound[data-on="true"] & p { display: none; } }
+.screen { position: relative; height: 200px; margin: 4px; padding: 14px; border-radius: 8px; background: radial-gradient(90% 120% at 50% 130%, color-mix(in oklab, var(--lamp) 14%, transparent), transparent), #0b0c0f; box-shadow: 0 0 0 1px oklch(0 0 0 / 0.8), 0 0 0 4px oklch(0.19 0.008 262), 0 0 0 5px oklch(1 0 0 / 0.1), inset 0 8px 10px -8px oklch(0 0 0 / 0.85); canvas { display: block; width: 100%; height: 100%; } p { position: absolute; inset: 0; display: grid; place-items: center; } .sound:not([data-on="true"], [data-live="true"]) & canvas { opacity: 0; } .sound:is([data-on="true"], [data-live="true"]) & p { display: none; } }
 
 /* ------------------------------------------------------------------ map */
 .sheet.atlas {

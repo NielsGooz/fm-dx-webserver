@@ -238,7 +238,7 @@ test("the meters show left and right, and every view draws", async ({ page }) =>
   expect(Math.abs(right + 26)).toBeLessThan(1.5);
   const ink = () => page.locator("#sound canvas").evaluate((el) => el.getContext("2d").getImageData(0, 0, el.width, el.height).data.reduce((n, v, i) => n + (i % 4 === 3 && v > 0), 0));
   const seen = new Set();
-  for (const view of ["levels", "bars", "led", "spectrum", "wave", "circle", "mirror"]) {
+  for (const view of ["meters", "levels", "bars", "led", "spectrum", "wave", "circle", "mirror"]) {
     await page.locator("#sound-view").selectOption(view);
     await pause(200);
     const n = await ink();
@@ -250,27 +250,26 @@ test("the meters show left and right, and every view draws", async ({ page }) =>
   await expect(page.locator("#sound-view")).toHaveValue("mirror");
 });
 
-test("shows the pilot, RDS and MPX when the server measures them", async ({ page }) => {
-  const beats = [];
-  await page.routeWebSocket(/data_plugins\/metricsmonitor$/, (ws) => {
-    ws.onMessage((m) => beats.push(JSON.parse(m).cmd));
-    const timer = setInterval(() => ws.send(JSON.stringify({ type: "MPX", value: Array.from({ length: 256 }, (_, i) => (i === 51 ? 0.1 : 0.0001)), scope: [], peak: 74.5, pilotKHz: 6.8, rdsKHz: 2.2 })), 40);
-    ws.onClose(() => clearInterval(timer));
-  });
-  await page.route("**/deck-info", async (r) => r.fulfill({ json: { ...(await (await r.fetch()).json()), mpx: { rate: 192000 } } }));
+test("measures the pilot, RDS and MPX, only while a page looks", async ({ page }) => {
+  const last = {};
+  page.on("websocket", (ws) => ws.url().endsWith("/deck-mpx") && ws.on("framereceived", (f) => Object.assign(last, JSON.parse(f.payload))));
+  await page.evaluate(() => localStorage.removeItem("deckView"));
   await page.reload();
-  await page.evaluate(() => {
-    window.words = new Set();
-    const fill = CanvasRenderingContext2D.prototype.fillText;
-    CanvasRenderingContext2D.prototype.fillText = function (t, ...a) {
-      window.words.add(String(t));
-      return fill.call(this, t, ...a);
-    };
-  });
-  await expect.poll(() => page.evaluate(() => [...window.words])).toEqual(expect.arrayContaining(["Pilot", "6.8 kHz", "RDS", "2.2 kHz", "MPX", "74.5 kHz"]));
+  await expect(page.locator("#sound-view")).toHaveValue("meters");
+  await expect(page.locator("#sound canvas")).toHaveCSS("opacity", "1"); // Also without Listen.
+  for (const sent of [{ tone: 60, pilot: 6.8, rds: 2.2 }, { tone: 80, pilot: 0, rds: 4 }]) {
+    await tuner({ mpx: sent });
+    await pause(6000); // The top falls slowly.
+    console.log(`MEASURED mpx: ${last.peak} kHz, pilot ${last.pilotKHz}, rds ${last.rdsKHz}, sent ${JSON.stringify(sent)}`);
+    expect(Math.abs(last.pilotKHz - sent.pilot)).toBeLessThan(0.1);
+    expect(Math.abs(last.rdsKHz - sent.rds)).toBeLessThan(0.2);
+    expect(Math.abs(last.peak - sent.tone - sent.pilot - sent.rds)).toBeLessThan(2);
+  }
+  expect(last.value).toBeUndefined();
   await page.locator("#sound-view").selectOption("mpx");
-  await expect.poll(() => page.evaluate(() => [...window.words])).toEqual(expect.arrayContaining(["Pilot 19", "RDS 57"]));
-  await expect.poll(() => [...new Set(beats)]).toEqual(["meters_heartbeat", "spectrum_heartbeat"]);
+  await expect.poll(() => last.value?.length).toBe(256);
+  await page.locator("#sound-view").selectOption("wave");
+  await expect.poll(async () => (await tuner()).meters, { timeout: 15000 }).toBe(0);
 });
 
 test("shows how much other stations disturb", async ({ page }) => {

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Takes the place of ALSA's recorder: hands the fake tuner's sound to the server.
-const socket = require("node:net").connect(7374, "127.0.0.1");
+// Takes the place of ALSA's recorder: hands the fake tuner's sound to the server, or at 192 kHz its whole FM signal.
+const socket = require("node:net").connect(process.argv.includes("192000") ? 7375 : 7374, "127.0.0.1");
 socket.on("error", () => process.exit(1));
 socket.on("close", () => process.exit(1));
 socket.pipe(process.stdout);

@@ -584,7 +584,7 @@ const presets = createPresets({
   antennas: () => info.antennas,
 });
 const atlas = createMap({ now: () => ({ khz: khz(), here: (info.place ?? []).map(parseFloat), id: data?.txInfo?.id }), tune, far, name: spell });
-const meters = createMeters({ sound, lamp: () => lampCss });
+const meters = createMeters({ sound, lamp: () => lampCss, signal: () => [Math.max(0, hand.pos), ...unit()] });
 /** The sleeve next to the name: the cover of the song, with the logo as a sticker on it. Without a cover the logo has it alone. */
 function art() {
   const [cover, badge] = [!$("#cover").hidden, !$("#logo").hidden];

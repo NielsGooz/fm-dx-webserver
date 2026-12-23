@@ -4,7 +4,7 @@ import { expect, test } from "@playwright/test";
 import { pause, START, tuner } from "./help.js";
 
 const NEW = "http://localhost:18081";
-const PATHS = [...new Set(readFileSync(`${__dirname}/../web/setup.js`, "utf8").matchAll(/\["((?:webserver|xdrd|audio|identification|password|antennas|extras|tunnel)\.[\w.]+|[a-z]\w+)", "/g).map((m) => m[1]))];
+const PATHS = [...new Set(readFileSync(`${__dirname}/../web/setup.js`, "utf8").matchAll(/\["((?:webserver|xdrd|audio|mpx|identification|password|antennas|extras|tunnel)\.[\w.]+|[a-z]\w+)", "/g).map((m) => m[1]))];
 
 async function signIn(page) {
   await page.goto("/setup");

@@ -11,7 +11,7 @@ COPY plugins plugins
 COPY deck/*.js deck/package.json deck/
 COPY deck/web deck/web
 COPY deck/bench/config.json ./config.json
-COPY deck/bench/fake.mjs deck/bench/fake-net.cjs /bench/
+COPY deck/bench/fake.mjs deck/bench/mpx.mjs deck/bench/fake-net.cjs /bench/
 COPY deck/bench/arecord /usr/local/bin/arecord
 # Git on Windows may change line ends and drops the right to run.
 RUN sed -i 's/\r$//' /usr/local/bin/arecord && chmod +x /usr/local/bin/arecord

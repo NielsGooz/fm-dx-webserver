@@ -658,6 +658,8 @@ function routeUpgrade(request, socket, head) {
         rdsWss.emit('connection', ws, request);
       });
     });
+  } else if (request.url === '/deck-mpx') {
+    require('../deck/mpx').upgrade(request, socket, head); // Deck: the levels of the pilot, RDS and MPX
   } else if (request.url === '/data_plugins') {
     sessionMiddleware(request, {}, () => {
       pluginsWss.handleUpgrade(request, socket, head, (ws) => {

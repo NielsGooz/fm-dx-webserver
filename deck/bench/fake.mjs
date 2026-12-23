@@ -2,10 +2,11 @@
 import { createHash, randomBytes } from "node:crypto";
 import http from "node:http";
 import net from "node:net";
+import { mpx, RATE as WIDE } from "./mpx.mjs";
 
 const PASSWORD = "bench";
 const RATE = 48000;
-const state = { khz: 87500, signal: 45, stereo: true, mono: false, pi: "8201", ps: "BENCH FM", af: [98500, 101200, 104600], tp: true, text: "Nothing here is real", hz: 440, level: 0.25, right: 1, extra: "", scans: true };
+const state = { khz: 87500, signal: 45, stereo: true, mono: false, pi: "8201", ps: "BENCH FM", af: [98500, 101200, 104600], tp: true, text: "Nothing here is real", hz: 440, level: 0.25, right: 1, extra: "", scans: true, mpx: { tone: 60, pilot: 6.8, rds: 2.2 } };
 // What the list of transmitters knows, and what a band scan finds.
 const STATIONS = [
   { khz: 89100, sig: 38, name: "R. North", pi: "8301", mast: 1 },
@@ -122,6 +123,25 @@ setInterval(() => {
   }
 }, 5);
 
+// ---------------------------------------------------------------- the whole FM signal, for the same arecord
+
+const meters = new Set();
+net.createServer((socket) => {
+  meters.add(socket);
+  let sent = 0;
+  const from = performance.now();
+  const timer = setInterval(() => {
+    const count = Math.round(((performance.now() - from) / 1000) * WIDE) - sent;
+    socket.write(mpx(state.mpx, sent, count));
+    sent += count;
+  }, 20);
+  socket.on("error", () => {});
+  socket.on("close", () => {
+    clearInterval(timer);
+    meters.delete(socket);
+  });
+}).listen(7375);
+
 // ---------------------------------------------------------------- for the tests
 
 http.createServer((request, response) => {
@@ -150,6 +170,6 @@ http.createServer((request, response) => {
     }
     if (request.method === "DELETE") commands.length = 0;
     response.setHeader("Content-Type", "application/json");
-    response.end(JSON.stringify({ ...state, connected: !!client, listeners: ears.size, commands }));
+    response.end(JSON.stringify({ ...state, connected: !!client, listeners: ears.size, meters: meters.size, commands }));
   });
 }).listen(9000);

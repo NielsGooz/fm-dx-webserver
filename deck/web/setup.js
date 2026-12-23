@@ -47,6 +47,14 @@ const SOUND = [
     ],
   },
   {
+    title: "Meters for pilot, RDS and MPX",
+    about: "For a tuner that also gives the whole FM signal (MPX), on a second input that can take 192 kHz. The page then shows how many kHz the station uses.",
+    fields: [
+      ["mpx.device", "The MPX signal comes in on", { options: () => [{ value: "", label: "Nothing, no meters" }, ...admin.sounds.map((s) => ({ value: s, label: s }))] }],
+      ["mpx.fullScale", "Loudest level of that input, in kHz", { type: "number", min: 1, max: 5000, required: true, when: is("mpx.device"), hint: "Tune to a strong station in stereo. Its pilot is mostly 6.8 kHz. Does the meter show half of that? Then double this number." }],
+    ],
+  },
+  {
     title: "When the sound is not right",
     fields: [
       ["audio.audioBoost", "Louder", { type: "toggle", hint: "For a tuner with a weak output." }],
@@ -163,7 +171,7 @@ function field([path, label, o = {}]) {
     if (options?.length) {
       // A saved value that is not in the list, such as a cable that is not plugged in, stays visible.
       if (value !== "" && !options.some((x) => String(x.value) === String(value))) options.unshift({ value, label: `${value} (not found)` });
-      if (value === "") options.unshift({ value: "", label: "Choose one" });
+      if (value === "" && !options.some((x) => x.value === "")) options.unshift({ value: "", label: "Choose one" });
       input = h("select", { ...base, onchange: () => change(path, input.value) }, options.map((x) => h("option", { value: x.value }, x.label)));
       input.value = value;
     } else if (o.type === "area") input = h("textarea", { ...base, rows: 3, maxlength: o.max, value, oninput: () => change(path, input.value) });

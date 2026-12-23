@@ -1,17 +1,20 @@
-/** Shows the sound that plays: levels, bands, spectrum and wave. With the MetricsMonitor plugin on the server also the pilot, MPX and RDS. */
+/** Shows the sound that plays: levels, bands, spectrum and wave. When the server measures the whole FM signal also the pilot, MPX and RDS. */
 import { $, h, reeds, saved, socketUrl } from "./common.js";
 
-const VIEWS = { levels: "Levels", bars: "Bars", led: "LED", spectrum: "Spectrum", wave: "Wave", circle: "Circle", mirror: "Mirror" };
+const VIEWS = { meters: "Meters", levels: "Levels", bars: "Bars", led: "LED", spectrum: "Spectrum", wave: "Wave", circle: "Circle", mirror: "Mirror" };
 const LOW = -48; // dB, the left end of the level meters.
 const N = 2048;
+const RED = "oklch(0.66 0.23 28)";
+const INK = "oklch(0.8 0.014 88)";
 
-export function createMeters({ sound, lamp }) {
+/** `signal` gives the strength in dBf, the name of the unit that the visitor chose, and how far that unit is from dBf. */
+export function createMeters({ sound, lamp, signal }) {
   const canvas = $("#sound canvas");
   const choose = $("#sound-view");
   const wave = [new Float32Array(N), new Float32Array(N)];
   const side = [0, 1].map(() => ({ db: -99, top: -99, held: 0 }));
   const held = [];
-  let mpx = null; // { rate } when the server measures it.
+  let mpx = null; // { rate, at } when the server measures it: samples a second, and the address of the socket.
   let heard = null; // Its last message.
   let smooth = [];
   let socket, pulse;
@@ -20,9 +23,10 @@ export function createMeters({ sound, lamp }) {
   function views() {
     held.length = 0;
     const list = { ...VIEWS, ...(mpx && { mpx: "MPX" }) };
-    view = list[saved.get("deckView")] ? saved.get("deckView") : "levels";
+    view = list[saved.get("deckView")] ? saved.get("deckView") : mpx ? "meters" : "levels";
     choose.replaceChildren(...Object.entries(list).map(([id, name]) => h("option", { value: id }, name)));
     choose.value = view;
+    $("#sound").dataset.live = view === "meters" || view === "mpx"; // These have something to show without Listen.
     connect();
   }
   choose.onchange = () => {
@@ -30,7 +34,7 @@ export function createMeters({ sound, lamp }) {
     views();
   };
 
-  /** The plugin measures only while a page says that it looks. */
+  /** The server measures only while a page looks. */
   function connect() {
     clearInterval(pulse);
     const old = socket;
@@ -38,8 +42,8 @@ export function createMeters({ sound, lamp }) {
     old?.close();
     heard = null;
     smooth = [];
-    if (!mpx || (view !== "levels" && view !== "mpx")) return;
-    const ws = (socket = new WebSocket(socketUrl("data_plugins/metricsmonitor")));
+    if (!mpx || (view !== "meters" && view !== "mpx")) return;
+    const ws = (socket = new WebSocket(socketUrl(mpx.at)));
     const beat = () => ws.readyState === WebSocket.OPEN && ws.send(JSON.stringify({ type: "MPX", cmd: view === "mpx" ? "spectrum_heartbeat" : "meters_heartbeat" }));
     ws.onopen = beat;
     pulse = setInterval(beat, 3000);
@@ -71,14 +75,14 @@ export function createMeters({ sound, lamp }) {
   };
   const fall = (values, dt) => values.map((v, i) => (held[i] = Math.max(v, (held[i] ?? 0) - 0.45 * dt)));
 
-  /** One bar made of lamps. From left to right, or from below to above. */
+  /** One bar made of lamps. From left to right, or from below to above. Red from `hot` on, or in the colours that a function gives. */
   function ladder(c, x, y, w, hi, value, top, dpr, count, hot) {
     const up = hi > w;
     const step = (up ? hi : w) / count;
     for (let i = 0; i < count; i++) {
       const share = (i + 0.5) / count;
       const on = share <= value || (top > 0 && Math.floor(top * count - 1e-6) === i);
-      c.fillStyle = share > hot ? "oklch(0.66 0.23 28)" : lamp();
+      c.fillStyle = typeof hot === "function" ? hot(share) : share > hot ? RED : lamp();
       c.globalAlpha = on ? 1 : 0.13;
       if (up) c.fillRect(x, y + hi - (i + 1) * step, w, step - 2 * dpr);
       else c.fillRect(x + i * step, y, step - 2 * dpr, hi);
@@ -87,18 +91,43 @@ export function createMeters({ sound, lamp }) {
   }
 
   const paint = {
-    levels(c, w, hi, dpr, dt) {
-      const ink = "oklch(0.8 0.014 88)";
-      const rows = [
-        ...side.map((s, i) => ({ name: i ? "Right" : "Left", value: 1 - s.db / LOW, top: 1 - s.top / LOW, hot: 1 - 3 / -LOW, words: s.db > LOW ? `${Math.round(s.db)} dB` : "" })),
-        ...(heard ? [["Pilot", heard.pilotKHz, 16, 0.66], ["RDS", heard.rdsKHz, 16, 0.66], ["MPX", heard.peak, 120, 75 / 120]].map(([name, v, max, hot]) => ({ name, value: v / max, top: 0, hot, words: `${Number(v).toFixed(1)} kHz` })) : []),
+    /** The station at a glance, each on its own scale. Light is where a station should be, red is too much, or for the signal too little. */
+    meters(c, w, hi, dpr) {
+      const [sig, unit, shift] = signal();
+      const good = (a, b) => (v) => (v > b ? RED : v >= a ? "oklch(0.94 0.012 88)" : lamp());
+      const khz = (name, v, max, step, a, b) => ({ name, unit: "kHz", v: v ?? null, from: 0, to: max, step, tint: good(a, b) });
+      const columns = [
+        ...side.map((s, i) => ({ name: i ? "Right" : "Left", unit: "dB", v: s.db > LOW ? s.db : null, top: s.top, from: LOW, to: 0, step: 12, tint: (v) => (v > -3 ? RED : lamp()) })),
+        { name: "Signal", unit, v: sig + shift, from: shift, to: 100 + shift, step: 20, tint: (v) => (v - shift < 30 ? RED : lamp()) },
+        // A station may use 75 kHz in all. The pilot takes 8 to 10% of that, and RDS mostly 2 to 4 kHz.
+        ...(mpx ? [khz("Pilot", heard?.pilotKHz, 16, 4, 6, 7.5), khz("MPX", heard?.peak, 120, 15, 60, 75), khz("RDS", heard?.rdsKHz, 16, 4, 2, 4)] : []),
       ];
-      const high = (heard ? 13 : 20) * dpr;
-      const gap = (heard ? 6 : 9) * dpr;
+      const [top, bottom] = [22 * dpr, hi - 22 * dpr];
+      const wide = w / columns.length;
+      const bar = Math.min(26 * dpr, wide * 0.45);
+      c.textBaseline = "middle";
+      columns.forEach(({ name, unit, v, top: held, from, to, step, tint }, i) => {
+        const share = (value) => (value - from) / (to - from);
+        const x = i * wide + (wide - bar) / 2 + 13 * dpr;
+        c.fillStyle = INK;
+        c.textAlign = "center";
+        c.fillText(v === null ? "-" : v.toFixed(1), x + bar / 2, 7 * dpr);
+        c.fillText(name, x + bar / 2, hi - 7 * dpr);
+        c.textAlign = "right";
+        c.fillStyle = "oklch(0.68 0.014 88)";
+        c.fillText(unit, x - 5 * dpr, bottom - 4 * dpr); // In the place of the lowest number.
+        for (let mark = Math.ceil(from / step) * step; mark <= to; mark += step) if (share(mark) > 0.09) c.fillText(mark, x - 5 * dpr, Math.max(top + 4 * dpr, bottom - share(mark) * (bottom - top)));
+        ladder(c, x, top, bar, bottom - top, v === null ? 0 : share(v), held === undefined ? 0 : share(held), dpr, 32, (s) => tint(from + s * (to - from)));
+      });
+    },
+    levels(c, w, hi, dpr, dt) {
+      const rows = side.map((s, i) => ({ name: i ? "Right" : "Left", value: 1 - s.db / LOW, top: 1 - s.top / LOW, hot: 1 - 3 / -LOW, words: s.db > LOW ? `${Math.round(s.db)} dB` : "" }));
+      const high = 20 * dpr;
+      const gap = 9 * dpr;
       c.textBaseline = "middle";
       rows.forEach((r, i) => {
         const y = i * (high + gap);
-        c.fillStyle = ink;
+        c.fillStyle = INK;
         c.textAlign = "left";
         c.fillText(r.name, 0, y + high / 2);
         c.textAlign = "right";
@@ -110,7 +139,7 @@ export function createMeters({ sound, lamp }) {
       const tops = fall(values, dt);
       const wide = w / 10;
       values.forEach((v, i) => ladder(c, i * wide, top, wide - 5 * dpr, hi - top - 18 * dpr, v, tops[i], dpr, 12, 0.92));
-      c.fillStyle = ink;
+      c.fillStyle = INK;
       c.textAlign = "center";
       for (let i = 0; i < 10; i++) {
         const f = 40 * (15000 / 40) ** ((i + 0.5) / 10);
