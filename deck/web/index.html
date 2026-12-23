@@ -82,6 +82,14 @@
         </div>
       </section>
 
+      <section class="mpx" id="mpx" aria-label="MPX, the whole signal of the station" hidden>
+        <header><h2>MPX</h2><p class="small">The whole signal of the station, before it becomes sound</p></header>
+        <div class="both">
+          <div class="screen"><canvas role="img" aria-label="Level of the pilot, the MPX and the RDS in kHz"></canvas></div>
+          <div class="screen"><canvas role="img" aria-label="Spectrum of the MPX"></canvas></div>
+        </div>
+      </section>
+
       <section class="tune" aria-label="Tuning">
         <div class="knob big" id="wheel" role="slider" tabindex="0" aria-label="Tuning knob"><i class="cap"></i></div>
         <form id="entry" class="entry">
@@ -116,7 +124,10 @@
 
       <section class="sound" id="sound" aria-label="Sound">
         <header><h2>Sound</h2><select id="sound-view" aria-label="What to show"></select></header>
-        <div class="screen"><canvas aria-hidden="true"></canvas><p class="small">Press Listen to see the sound.</p></div>
+        <div class="both">
+          <svg class="vu twin" id="vu" viewBox="0 0 300 210" role="img" aria-label="VU meter with a needle for left and one for right"></svg>
+          <div class="screen"><canvas aria-hidden="true"></canvas><p class="small">Press Listen to see the sound.</p></div>
+        </div>
       </section>
 
       <section class="place" aria-label="Transmitter">

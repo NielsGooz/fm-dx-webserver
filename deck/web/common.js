@@ -112,3 +112,46 @@ export async function copy(value) {
   }
   say(`Copied: ${value}`);
 }
+
+export const RED = "oklch(0.66 0.23 28)";
+export const INK = "oklch(0.8 0.014 88)";
+
+/** One bar made of lamps. From left to right, or from below to above. `tint` gives the colour of each, from 0 to 1 along the bar. */
+export function ladder(c, x, y, w, hi, value, top, dpr, count, tint) {
+  const up = hi > w;
+  const step = (up ? hi : w) / count;
+  for (let i = 0; i < count; i++) {
+    const share = (i + 0.5) / count;
+    const on = share <= value || (top > 0 && Math.floor(top * count - 1e-6) === i);
+    c.fillStyle = tint(share);
+    c.globalAlpha = on ? 1 : 0.13;
+    if (up) c.fillRect(x, y + hi - (i + 1) * step, w, step - 2 * dpr);
+    else c.fillRect(x + i * step, y, step - 2 * dpr, hi);
+  }
+  c.globalAlpha = 1;
+}
+
+/** An empty canvas in the size that it has on the screen, or nothing when it is not there. */
+export function still(canvas) {
+  const dpr = Math.min(devicePixelRatio, 2);
+  const w = Math.round(canvas.clientWidth * dpr);
+  const hi = Math.round(canvas.clientHeight * dpr);
+  if (!w || !hi) return null;
+  if (canvas.width !== w || canvas.height !== hi) [canvas.width, canvas.height] = [w, hi];
+  const c = canvas.getContext("2d");
+  c.clearRect(0, 0, w, hi);
+  c.font = `${12 * dpr}px Archivo, sans-serif`;
+  c.textBaseline = "alphabetic";
+  return { c, w, hi, dpr };
+}
+
+/** Tells when someone starts and stops looking at an element: it is on the screen, and the page is in front. */
+export function watch(el, changed) {
+  let near = false;
+  const tell = () => changed(near && !document.hidden);
+  new IntersectionObserver((all) => {
+    near = all.at(-1).isIntersecting;
+    tell();
+  }).observe(el);
+  document.addEventListener("visibilitychange", tell);
+}

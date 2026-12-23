@@ -78,6 +78,18 @@ export function stretch(sound, want, takes) {
   return out;
 }
 
+/** Loudest level between two frequencies, 0 to 1. The spectrum is that of an AnalyserNode. */
+export function loudest(spectrum, rate, from, to) {
+  const scale = spectrum.length / (rate / 2);
+  const a = from * scale;
+  const b = to * scale;
+  const i = Math.min(spectrum.length - 2, Math.floor(a));
+  if (b - a < 1) return (spectrum[i] + (spectrum[i + 1] - spectrum[i]) * (a - i)) / 255;
+  let max = 0;
+  for (let n = i; n < b && n < spectrum.length; n++) max = Math.max(max, spectrum[n]);
+  return max / 255;
+}
+
 /** state: "off", "connecting", "on" or "lost". */
 export function createSound(onState) {
   let audio, gain, ear, fine, sides, socket, retry, watch;
@@ -260,20 +272,8 @@ export function createSound(onState) {
       if (state === "on") sides[side].getFloatTimeDomainData(samples);
       else samples.fill(0);
     },
+    band: (from, to) => loudest(wide, audio?.sampleRate ?? 48000, from, to),
     /** The same for the glass. */
-    glow(from, to) {
-      return this.band(from, to, spectrum);
-    },
-    /** Loudest level between two frequencies, 0 to 1. */
-    band(from, to, spectrum = wide) {
-      const scale = spectrum.length / ((audio?.sampleRate ?? 48000) / 2);
-      const a = from * scale;
-      const b = to * scale;
-      const i = Math.min(spectrum.length - 2, Math.floor(a));
-      if (b - a < 1) return (spectrum[i] + (spectrum[i + 1] - spectrum[i]) * (a - i)) / 255;
-      let max = 0;
-      for (let n = i; n < b && n < spectrum.length; n++) max = Math.max(max, spectrum[n]);
-      return max / 255;
-    },
+    glow: (from, to) => loudest(spectrum, audio?.sampleRate ?? 48000, from, to),
   };
 }

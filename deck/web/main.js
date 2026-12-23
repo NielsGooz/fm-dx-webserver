@@ -2,8 +2,10 @@ import { $, copy, h, LAMPS, saved, say, signIn, socketUrl, text } from "./common
 import { createGlass } from "./glass.js";
 import { createMap } from "./map.js";
 import { createMeters } from "./meters.js";
+import { createMpx } from "./mpx.js";
 import { createPresets } from "./presets.js";
 import { createScan } from "./scan.js";
+import { createPeek } from "./peek.js";
 import { createSound } from "./sound.js";
 
 const PTY = ["", "News", "Current affairs", "Information", "Sport", "Education", "Drama", "Culture", "Science", "Varied", "Pop music", "Rock music", "Easy listening", "Light classical", "Serious classical", "Other music", "Weather", "Finance", "Children's programmes", "Social affairs", "Religion", "Phone-in", "Travel", "Leisure", "Jazz music", "Country music", "National music", "Oldies music", "Folk music", "Documentary", "Alarm test", "Alarm"];
@@ -173,7 +175,7 @@ function build() {
   $("#presets").replaceChildren(...info.presets.map((f, i) => info.presets.indexOf(f) === i && h("button", { class: "key", title: `F${i + 1}`, onclick: () => tune(f * 1000, true) }, f.toFixed(digits(f)))).filter(Boolean));
   $("#chat-open").hidden = !info.chat;
   $("#map-open").hidden = !info.masts;
-  meters.mpx = info.mpx;
+  mpx.from = info.mpx;
   if (info.scanned && info.scanned !== scan.found?.at) void scan.load();
   if (info.chat) chat();
   $("#units-field").hidden = info.device === "sdr";
@@ -562,7 +564,7 @@ const sound = createSound((state) => {
   const el = $("#listen");
   el.setAttribute("aria-pressed", state !== "off");
   el.dataset.state = state;
-  $("#sound").dataset.on = state !== "off";
+  peek.connect(); // The meters follow the sound that plays, or read along when none does.
   text($("span", el), { off: "Listen", connecting: "One moment", on: "Listening", lost: "Trying again" }[state]);
   if (state === "lost") say("The sound stopped. Trying again.", true);
 });
@@ -572,8 +574,8 @@ const scan = createScan({
   view: () => ({ scale, khz: khz(), lamp: lampCss, unit: unit()[0], shift: unit()[1], name: spell }),
   shine: (levels) => !!glass && (glass.band(levels), true),
 });
-/** The name, once every letter came in. 10 means that a letter did not come yet. Until then the name in the list of transmitters. */
-const wholeName = (d) => (d.ps && d.ps !== "?" && !(d.ps_errors ?? "").split(",").includes("10") ? d.ps.trim() : d.txInfo?.tx ?? "");
+/** The name, once every letter came in. 10 means that a letter did not come yet, and right after tuning the server knows nothing about the letters. Until then the name in the list of transmitters. */
+const wholeName = (d) => (d.ps && d.ps !== "?" && d.ps_errors && !d.ps_errors.split(",").includes("10") ? d.ps.trim() : d.txInfo?.tx ?? "");
 const presets = createPresets({
   now: () => data && { khz: Math.round(data.freq * 1000), ant: info.antennas.length ? String(data.ant) : "", name: wholeName(data), logo: $("#logo").hidden ? "" : $("#logo").getAttribute("src") },
   recall: (f, ant) => {
@@ -584,7 +586,9 @@ const presets = createPresets({
   antennas: () => info.antennas,
 });
 const atlas = createMap({ now: () => ({ khz: khz(), here: (info.place ?? []).map(parseFloat), id: data?.txInfo?.id }), tune, far, name: spell });
-const meters = createMeters({ sound, lamp: () => lampCss, signal: () => [Math.max(0, hand.pos), ...unit()] });
+const peek = createPeek($("#sound"), () => sound.state === "off" || sound.state === "connecting");
+const meters = createMeters({ ear: () => (sound.state === "on" ? sound : peek), lamp: () => lampCss });
+const mpx = createMpx({ lamp: () => lampCss });
 /** The sleeve next to the name: the cover of the song, with the logo as a sticker on it. Without a cover the logo has it alone. */
 function art() {
   const [cover, badge] = [!$("#cover").hidden, !$("#logo").hidden];
@@ -651,6 +655,8 @@ function frame(now) {
   const dt = Math.min(0.033, Math.max(0, (now - last) / 1000));
   last = now;
   sound.listen();
+  peek.listen(dt);
+  when("follow", sound.state === "on" || peek.on, () => ($("#sound").dataset.on = sound.state === "on" || peek.on));
   const ease = 1 - Math.exp(-dt * 4);
 
   const goal = Math.min(1, Math.max(0, ((needle.held ?? khz() / 1000) - scale[0]) / (scale[1] - scale[0])));
@@ -677,6 +683,7 @@ function frame(now) {
   drawHistory(now);
   scan.draw();
   meters.draw(dt);
+  mpx.draw();
 }
 
 // ---------------------------------------------------------------- controls

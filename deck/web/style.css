@@ -72,8 +72,10 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round
     "top top top" auto
     "tuner tuner tuner" auto
     "levels tune out" auto
+    "mpx mpx mpx" auto
     "mine sound sound" auto
-    "place others others" auto / minmax(0, 1fr) 336px 184px;
+    "place sound sound" 1fr
+    "others others others" auto / minmax(0, 1fr) 336px 184px;
   /* The faceplate fills the screen, the controls stop at 1680px. */
   padding: 0 max(clamp(16px, 2vw, 32px), (100% - 1680px) / 2) 40px;
   min-height: 100dvh;
@@ -86,7 +88,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round
     var(--plate);
 
   > section:not(.tuner) { box-shadow: var(--groove); }
-  > :is(.tune, .out, .sound, .others) { border-left: 1px solid oklch(0 0 0 / 0.45); box-shadow: var(--groove), inset 1px 0 0 oklch(1 0 0 / 0.06); }
+  > :is(.tune, .out, .sound) { border-left: 1px solid oklch(0 0 0 / 0.45); box-shadow: var(--groove), inset 1px 0 0 oklch(1 0 0 / 0.06); }
 }
 
 /* ------------------------------------------------------------------ top */
@@ -394,9 +396,24 @@ body[data-may="false"] .dial { cursor: not-allowed; }
 }
 
 /* ------------------------------------------------------------------ presets and sound */
-:is(.mine, .sound) { min-width: 0; padding: 20px 5px 24px; header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-height: 38px; margin-bottom: 14px; } h2 { margin-right: auto; } }
+:is(.mine, .sound, .mpx) { min-width: 0; padding: 20px 5px 24px; header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-height: 38px; margin-bottom: 14px; } h2 { margin-right: auto; } }
 .mine { grid-area: mine; padding-right: clamp(20px, 2.2vw, 36px); }
-.sound { grid-area: sound; padding-left: 24px; }
+.sound { grid-area: sound; padding-left: 24px; .both { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)); align-items: center; gap: 22px; } }
+.mpx { grid-area: mpx; h2 { margin-right: 6px; } .both { display: grid; grid-template-columns: minmax(0, 330px) minmax(0, 1fr); gap: 18px clamp(20px, 2.4vw, 40px); } }
+.mpx[hidden] { display: none; }
+/* The corners are those of the drawing, 34 of 300 by 210. */
+.vu.twin {
+  max-width: 372px; margin: 5px auto; border-radius: 11.33% / 16.19%;
+  .vu-hot { stroke: #cf2413; stroke-width: 5; fill: none; }
+  .hot path { stroke: #b81d0d; }
+  .hot text { fill: #b81d0d; }
+  .vu-side { font-size: 15px; }
+  .twin-hand path { stroke: #14110b; stroke-width: 2.2; stroke-linecap: round; }
+  .sound:not([data-on="true"]) & .vu-lamp { opacity: 0.35; }
+  .sound[data-on="true"] & .vu-lamp { animation: strike 0.9s; }
+}
+/* A filament catching. */
+@keyframes strike { 0% { opacity: 0.2; } 12% { opacity: 0.75; } 20% { opacity: 0.35; } 34% { opacity: 0.85; } 44% { opacity: 0.6; } }
 #banks { gap: 4px; .key { min-width: 38px; padding: 0; } }
 label.key { display: inline-flex; align-items: center; cursor: pointer; input { position: absolute; width: 1px; height: 1px; min-height: 0 !important; opacity: 0; } &:focus-within { outline: 2px solid var(--lamp); outline-offset: 3px; } }
 #slots { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
@@ -421,7 +438,7 @@ label.key { display: inline-flex; align-items: center; cursor: pointer; input { 
   [data-editing="true"] &:not(.empty) { outline: 1.5px dashed oklch(1 0 0 / 0.4); outline-offset: -4px; }
 }
 #slot-form { display: grid; gap: 16px; }
-.screen { position: relative; height: 200px; margin: 4px; padding: 14px; border-radius: 8px; background: radial-gradient(90% 120% at 50% 130%, color-mix(in oklab, var(--lamp) 14%, transparent), transparent), #0b0c0f; box-shadow: 0 0 0 1px oklch(0 0 0 / 0.8), 0 0 0 4px oklch(0.19 0.008 262), 0 0 0 5px oklch(1 0 0 / 0.1), inset 0 8px 10px -8px oklch(0 0 0 / 0.85); canvas { display: block; width: 100%; height: 100%; } p { position: absolute; inset: 0; display: grid; place-items: center; } .sound:not([data-on="true"], [data-live="true"]) & canvas { opacity: 0; } .sound:is([data-on="true"], [data-live="true"]) & p { display: none; } }
+.screen { position: relative; height: 200px; margin: 4px; padding: 14px; border-radius: 8px; background: radial-gradient(90% 120% at 50% 130%, color-mix(in oklab, var(--lamp) 14%, transparent), transparent), #0b0c0f; box-shadow: 0 0 0 1px oklch(0 0 0 / 0.8), 0 0 0 4px oklch(0.19 0.008 262), 0 0 0 5px oklch(1 0 0 / 0.1), inset 0 8px 10px -8px oklch(0 0 0 / 0.85); canvas { display: block; width: 100%; height: 100%; } p { position: absolute; inset: 0; display: grid; place-items: center; } .sound:not([data-on="true"]) & canvas { opacity: 0; } .sound[data-on="true"] & p { display: none; } }
 
 /* ------------------------------------------------------------------ map */
 .sheet.atlas {
@@ -442,7 +459,7 @@ label.key { display: inline-flex; align-items: center; cursor: pointer; input { 
 /* Both empty while tuning. Without a fixed height, the page would jump under the knob. */
 #tx { min-height: 52px; }
 #af { min-height: 44px; }
-.others { grid-area: others; padding-left: 24px; padding-right: 5px; }
+.others { grid-area: others; padding-right: 5px; }
 .tx { display: flex; align-items: center; gap: 16px; b { display: block; font-size: 18px; line-height: 1.3; } span { color: var(--ink-2); } }
 .compass { flex: none; width: 46px; aspect-ratio: 1; border-radius: 50%; rotate: var(--to); background: linear-gradient(var(--lamp), var(--lamp)) 50% 5px / 3px 18px no-repeat, var(--well); box-shadow: var(--sink); }
 .place details { margin-top: 12px; ul { margin-top: 6px; } li { padding: 8px 0; border-top: 1px solid oklch(1 0 0 / 0.08); b { margin-right: 12px; } span { color: var(--ink-2); } } }
@@ -528,14 +545,15 @@ dialog {
 
 /* ------------------------------------------------------------------ narrow */
 @media (width < 1180px) {
-  .rack { grid-template: "top top" auto "tuner tuner" auto "levels levels" auto "tune out" auto "mine mine" auto "sound sound" auto "place place" auto "others others" auto / minmax(0, 1fr) 260px; > :is(.tune, .sound, .others) { border-left: 0; box-shadow: var(--groove); } }
-  .levels, .mine, .sound, .place, .others { padding-left: 5px; padding-right: 5px; }
+  .rack { grid-template: "top top" auto "tuner tuner" auto "levels levels" auto "mpx mpx" auto "tune out" auto "mine mine" auto "sound sound" auto "place place" auto "others others" auto / minmax(0, 1fr) 260px; > :is(.tune, .sound, .others) { border-left: 0; box-shadow: var(--groove); } }
+  .levels, .mine, .sound, .mpx, .place, .others { padding-left: 5px; padding-right: 5px; }
   .sheet.atlas .both { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(200px, 2fr) 3fr; height: 70vh; }
 }
 @media (width < 760px) {
   .rack { display: flex; flex-direction: column; align-items: stretch; padding: env(safe-area-inset-top) 16px calc(40px + env(safe-area-inset-bottom)); > :is(.tune, .out, .sound, .others) { border-left: 0; box-shadow: var(--groove); } }
   /* Tuning comes first: the knob belongs under the thumb. */
-  .levels, .out, .sound, .place, .others { order: 1; }
+  .levels, .mpx, .out, .sound, .place, .others { order: 1; }
+  .mpx .both { grid-template-columns: minmax(0, 1fr); }
   .top { gap: 8px; min-height: 58px; }
   .badge { margin-right: auto; font-size: 18px; }
   .zone, .lock span { display: none; }

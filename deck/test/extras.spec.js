@@ -227,25 +227,50 @@ test("the map lists the transmitters, and follows the tuner", async ({ page }) =
   await expect(rows).toContainText("Radio North");
 });
 
-test("the meters show left and right, and every view draws", async ({ page }) => {
+test("the meters show left and right, with and without Listen, and every view draws", async ({ page }) => {
+  await page.addInitScript(() => {
+    const Real = window.AudioContext;
+    window.players = 0;
+    window.AudioContext = class extends Real { constructor(...a) { super(...a); window.players++; } };
+  });
+  let streams = 0;
+  page.on("websocket", (ws) => ws.url().endsWith("/audio") && (streams++, ws.on("close", () => streams--)));
+  await page.reload();
   await tuner({ right: 0.1, level: 0.5 });
+  const turn = (side) => page.locator(`.twin-hand[data-side="${side}"]`).last().evaluate((el) => Math.abs(parseFloat(/rotate\((.*?) /.exec(el.getAttribute("transform"))[1])));
+  const check = async (how) => {
+    await expect(page.locator("#sound")).toHaveAttribute("data-on", "true", { timeout: 15000 });
+    await pause(2000);
+    const [left, right] = await page.evaluate(() => window.deck.meters.sides);
+    console.log(`MEASURED meters ${how}: left ${left.toFixed(1)} dB, right ${right.toFixed(1)} dB, sent -6.0 and -26.0`);
+    expect(Math.abs(left + 6)).toBeLessThan(1.5);
+    expect(Math.abs(right + 26)).toBeLessThan(1.5);
+    expect(await turn(0)).not.toBeCloseTo(await turn(1), 0);
+  };
+  // Nobody pressed Listen: the needles move, and nothing can make a sound.
+  await page.locator("#sound").scrollIntoViewIfNeeded();
+  await check("without Listen");
+  expect(await page.evaluate(() => window.players)).toBe(0);
+  // It takes the stream only while someone looks.
+  await page.evaluate(() => scrollTo(0, 0));
+  await page.setViewportSize({ width: 1280, height: 500 });
+  await expect.poll(() => streams).toBe(0);
+  await page.setViewportSize({ width: 1280, height: 900 });
   await page.locator("#listen").click();
   await expect(page.locator("#listen")).toHaveText("Listening");
-  await pause(1500);
-  const [left, right] = await page.evaluate(() => window.deck.meters.sides);
-  console.log(`MEASURED meters: left ${left.toFixed(1)} dB, right ${right.toFixed(1)} dB, sent -6.0 and -26.0`);
-  expect(Math.abs(left + 6)).toBeLessThan(1.5);
-  expect(Math.abs(right + 26)).toBeLessThan(1.5);
+  await page.locator("#sound").scrollIntoViewIfNeeded();
+  await check("with Listen");
+  expect(streams).toBe(1);
   const ink = () => page.locator("#sound canvas").evaluate((el) => el.getContext("2d").getImageData(0, 0, el.width, el.height).data.reduce((n, v, i) => n + (i % 4 === 3 && v > 0), 0));
   const seen = new Set();
-  for (const view of ["meters", "levels", "bars", "led", "spectrum", "wave", "circle", "mirror"]) {
+  for (const view of ["bars", "led", "spectrum", "wave", "circle", "mirror"]) {
     await page.locator("#sound-view").selectOption(view);
     await pause(200);
     const n = await ink();
     expect(n, view).toBeGreaterThan(300);
     seen.add(n);
   }
-  expect(seen.size).toBeGreaterThan(4);
+  expect(seen.size).toBeGreaterThan(3);
   await page.reload();
   await expect(page.locator("#sound-view")).toHaveValue("mirror");
 });
@@ -253,10 +278,7 @@ test("the meters show left and right, and every view draws", async ({ page }) =>
 test("measures the pilot, RDS and MPX, only while a page looks", async ({ page }) => {
   const last = {};
   page.on("websocket", (ws) => ws.url().endsWith("/deck-mpx") && ws.on("framereceived", (f) => Object.assign(last, JSON.parse(f.payload))));
-  await page.evaluate(() => localStorage.removeItem("deckView"));
-  await page.reload();
-  await expect(page.locator("#sound-view")).toHaveValue("meters");
-  await expect(page.locator("#sound canvas")).toHaveCSS("opacity", "1"); // Also without Listen.
+  await page.locator("#mpx").scrollIntoViewIfNeeded();
   for (const sent of [{ tone: 60, pilot: 6.8, rds: 2.2 }, { tone: 80, pilot: 0, rds: 4 }]) {
     await tuner({ mpx: sent });
     await pause(6000); // The top falls slowly.
@@ -265,10 +287,9 @@ test("measures the pilot, RDS and MPX, only while a page looks", async ({ page }
     expect(Math.abs(last.rdsKHz - sent.rds)).toBeLessThan(0.2);
     expect(Math.abs(last.peak - sent.tone - sent.pilot - sent.rds)).toBeLessThan(2);
   }
-  expect(last.value).toBeUndefined();
-  await page.locator("#sound-view").selectOption("mpx");
   await expect.poll(() => last.value?.length).toBe(256);
-  await page.locator("#sound-view").selectOption("wave");
+  await page.evaluate(() => scrollTo(0, 0));
+  await page.setViewportSize({ width: 1280, height: 500 });
   await expect.poll(async () => (await tuner()).meters, { timeout: 15000 }).toBe(0);
 });
 

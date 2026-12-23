@@ -70,7 +70,7 @@ function createMeter() {
 }
 
 /** The strength of 256 frequencies from 0 to 96 kHz. */
-// ponytail: a plain transform of 512 points, 20 times a second. An FFT when the picture has to be finer.
+// ponytail: a plain transform of 512 points, 5 times a second. An FFT when the picture has to be finer.
 function lines(x) {
   return Array.from({ length: POINTS / 2 }, (_, k) => {
     let [re, im] = [0, 0];
@@ -109,7 +109,7 @@ async function start() {
   const measure = createMeter();
   const block = Buffer.alloc(BLOCK * 4);
   const pcm = new Int16Array(block.buffer, block.byteOffset, BLOCK * 2);
-  let full = 0;
+  let [full, turn] = [0, 0];
   let why = '';
   child.stdout.on('data', (data) => {
     for (let at = 0; at < data.length; ) {
@@ -120,7 +120,7 @@ async function start() {
       full = 0;
       if (told !== 'on') logInfo(`[MPX] Measuring on ${device}`);
       told = 'on';
-      send(measure(pcm, [...sockets.clients].some((ws) => ws.spectrum)));
+      send(measure(pcm, turn++ % 4 === 0)); // The spectrum is most of the traffic, and the page makes it smooth.
     }
   });
   child.stderr.on('data', (d) => (why = String(d).trim().split('\n').at(-1) || why));
@@ -144,14 +144,12 @@ function stop() {
 function send({ peak, pilot, rds, value }) {
   const full = Number(serverConfig.mpx.fullScale) || 300;
   const khz = (share) => Number((share * full).toFixed(2));
-  const levels = { type: 'MPX', peak: khz(peak), pilotKHz: khz(pilot), rdsKHz: khz(rds) };
-  const [short, long] = [JSON.stringify(levels), value.length && JSON.stringify({ ...levels, value })];
-  for (const ws of sockets.clients) if (ws.readyState === WebSocket.OPEN && ws.bufferedAmount < 65536) ws.send(ws.spectrum && long ? long : short);
+  const message = JSON.stringify({ type: 'MPX', peak: khz(peak), pilotKHz: khz(pilot), rdsKHz: khz(rds), value });
+  for (const ws of sockets.clients) if (ws.readyState === WebSocket.OPEN && ws.bufferedAmount < 65536) ws.send(message);
 }
 
 sockets.on('connection', (ws) => {
   ws.on('error', () => {});
-  ws.on('message', (m) => (ws.spectrum = String(m).includes('spectrum')));
   // The next page often comes right after this one, and opening a card takes time.
   ws.on('close', () => {
     if (sockets.clients.size) return;

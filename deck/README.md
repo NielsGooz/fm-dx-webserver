@@ -27,12 +27,18 @@ Choices that visitors saved in the original, such as theme and signal unit, also
 | Logo of the station | Station Logo | Highpoint |
 | Cover of the song, with the logo on it | - | - |
 | Map and list of transmitters | Livemap | Highpoint |
-| Meters for left, right, signal, pilot, MPX and RDS, the spectrum of the MPX, and how much other stations disturb | MetricsMonitor | Highpoint |
-| Seven ways to show the sound | VisualEQ | Overland-DX |
+| Meters for left, right, pilot, MPX and RDS, the spectrum of the MPX, and how much other stations disturb | MetricsMonitor | Highpoint |
+| Six ways to show the sound | VisualEQ | Overland-DX |
 
 The code is new. Deck reads the presets and the preset files of Preset Buttons. Those plugins do not have to be installed.
 
+### The meters of the sound
+
+One VU meter with two needles shows left and right, with the scale and the movement of a real one. It also moves when nobody pressed **Listen**: `web/peek.js` then follows the stream without a connection to the loudspeaker. That costs as much data as listening, so it runs only while the part **Sound** is on the screen, and not in a browser that is set to save data.
+
 ### The levels of the pilot, MPX and RDS
+
+They have their own part of the page, **MPX**, which is there only when something measures them.
 
 These need a tuner that passes on the whole FM signal (MPX), and a sound card that takes it at 192 kHz. Choose that input in the setup, under **Sound**. `mpx.js` then measures the levels in kHz, only while someone looks. It reads the card with FFmpeg on Windows, `arecord` on Linux and `sox` on a Mac. The first two are there already for the sound.
 
