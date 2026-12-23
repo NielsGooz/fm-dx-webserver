@@ -11,6 +11,8 @@ const N = 2048;
 const MARKS = [-20, -10, -7, -5, -3, -2, -1, 0, 1, 2, 3];
 const NAMED = [-20, -10, -5, -3, 0, 3]; // There is no room for all of them.
 const volts = (vu) => 10 ** (vu / 20);
+// ponytail: one level for every tuner, -20 dBFS as in a studio. A TEF gives its stations at -21 to -27. Make it a setting when a louder tuner pins the needles.
+const ZERO = 0.1;
 const REACH = 104; // Degrees from rest to full.
 const lean = (v) => REACH * Math.min(1.04, v * 0.708) - REACH / 2; // From level: down is quiet, up is loud.
 
@@ -95,8 +97,8 @@ export function createMeters({ ear, lamp }) {
       }
       s.db = max ? 20 * Math.log10(max) : -99;
       if (max > 0.97) lit = 0.25;
-      // The mean of the sound without its sign, scaled so a tone reads right. 0 VU is -9 dBFS, because radio is loud.
-      const turn = lean(s.move(((sum / N) * 1.1107) / 0.355, dt)) * (i ? -1 : 1);
+      // The mean of the sound without its sign, scaled so a tone reads right.
+      const turn = lean(s.move(((sum / N) * 1.1107) / ZERO, dt)) * (i ? -1 : 1);
       for (const el of s.hands) el.setAttribute("transform", `rotate(${turn.toFixed(2)} ${s.pivot})`);
     });
     led.style.opacity = lit > 0 ? 1 : 0.16;
